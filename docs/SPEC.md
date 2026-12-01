@@ -165,24 +165,30 @@ Build in order. Each phase ends with green offline tests and a commit.
 - [x] `llm/client.py` with token/cost meter and a fake client for tests
 
 ### Phase 1: browser layer
-- [ ] `session.py`: connect to Lightpanda (CDP) or launch Chromium; load storage
+- [x] `session.py`: connect to Lightpanda (CDP) or launch Chromium; load storage
       state (`add_cookies` on Lightpanda); block images/fonts/media on Chromium
-- [ ] `snapshot.py`: interactive elements only, stable short refs, visible text
+- [x] `snapshot.py`: interactive elements only, stable short refs, visible text
       capped; never expose password field values
-- [ ] `actions.py` with the op set above
-- [ ] `guard.py`: final-action guard (label regex such as
+- [x] `actions.py` with the op set above
+- [x] `guard.py`: final-action guard (label regex such as
       pay|buy|place order|checkout|book|reserve|confirm|send|submit|delete|post|transfer,
       plus form submits on pages with payment or password fields, plus
       profile `hazards.final_button`). Modes: `explore`, `validate` (blocking);
       `run` (needs approval callback)
-- [ ] `politeness.py`: robots.txt, per-domain rate limit, page budget, 429/503
+- [x] `politeness.py`: robots.txt, per-domain rate limit, page budget, 429/503
       backoff, CAPTCHA/block-page detection that stops the run
-- [ ] `router.py`: render the home page plus 2–3 sample pages in both engines,
+- [x] `router.py`: render the home page plus 2–3 sample pages in both engines,
       compare visible-text recall; pick Lightpanda if recall ≥ 0.9 and no
       layout-only features are needed; record the reason in `profile.json`
 - **Accept:** fixture tests pass on both engines (Lightpanda tests skip if the
   binary is missing). The guard blocks the fixture "Place order" button in
   explore mode. The hover-menu fixture routes to Chromium.
+- **Deferred (2026-12-01): Lightpanda.** Phase 1 ships Chromium-only in
+  practice. The Lightpanda code path (CDP connect, `add_cookies`, router
+  comparison) is written but untested, and its tests skip because the binary
+  isn't installed. Lightpanda has no native Windows build, so come back to it
+  by running it under WSL or Docker, then run the Lightpanda tests and the
+  router's recall comparison against the fixtures.
 
 ### Phase 2: skill format, executor, verifier, checks
 - [ ] pydantic models for Profile, Skill, Trace

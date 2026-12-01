@@ -66,13 +66,18 @@ class SiteState:
     requests: int = 0
     paths: list[str] = field(default_factory=list)
     orders_placed: int = 0
+    logins: int = 0
     drift: bool = False
     block_after: int = 3
+    # statuses to return for the next requests, e.g. [503, 429] (Retry-After: 0)
+    fail_next: list[int] = field(default_factory=list)
 
     def reset(self) -> None:
         self.requests = 0
         self.paths.clear()
         self.orders_placed = 0
+        self.logins = 0
+        self.fail_next.clear()
 
 
 @dataclass
@@ -101,6 +106,22 @@ def _parse_cart(raw: str | None) -> dict[str, int]:
 
 def _dump_cart(cart: dict[str, int]) -> str:
     return quote("|".join(f"{s}:{q}" for s, q in cart.items()))
+
+
+_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082"
+)
+
+_LOGIN = (
+    "<h1>Sign in</h1>"
+    '<form method="post" action="/login" data-testid="login-form">'
+    '<label for="email">Email</label> <input id="email" type="email" name="email" autocomplete="username"> '
+    '<label for="password">Password</label> <input id="password" type="password" name="password" '
+    'autocomplete="current-password"> '
+    '<button type="submit">Sign in</button>'
+    "</form>"
+)
 
 
 def _e(s: object) -> str:
@@ -273,6 +294,8 @@ def _make_handler(site: str, state: SiteState) -> type[BaseHTTPRequestHandler]:
 
         def do_GET(self) -> None:
             self._count()
+            if self._forced_failure():
+                return
             if site in ("shop", "drift"):
                 self._shop("GET")
             elif site == "blocked":
@@ -282,10 +305,20 @@ def _make_handler(site: str, state: SiteState) -> type[BaseHTTPRequestHandler]:
 
         def do_POST(self) -> None:
             self._count()
+            if self._forced_failure():
+                return
             if site in ("shop", "drift"):
                 self._shop("POST")
             else:
                 self._not_found()
+
+        def _forced_failure(self) -> bool:
+            if urlsplit(self.path).path == "/robots.txt" or not state.fail_next:
+                return False
+            code = state.fail_next.pop(0)
+            self._send(f"<!doctype html><title>{code}</title><h1>Error {code}</h1>", code,
+                       headers={"Retry-After": "0"})
+            return True
 
         def _count(self) -> None:
             path = urlsplit(self.path).path
@@ -321,6 +354,9 @@ def _make_handler(site: str, state: SiteState) -> type[BaseHTTPRequestHandler]:
                         return self._not_found()
                     cart[slug] = cart.get(slug, 0) + max(1, qty)
                     self._redirect("/cart", [f"cart={_dump_cart(cart)}; Path=/"])
+                elif path == "/login":
+                    state.logins += 1
+                    page("Signed in", "<h1>Signed in</h1>")
                 elif path == "/order":
                     state.orders_placed += 1
                     self._send(
@@ -333,7 +369,7 @@ def _make_handler(site: str, state: SiteState) -> type[BaseHTTPRequestHandler]:
                 return
 
             if path == "/robots.txt":
-                self._static("robots.txt")
+                self._send((SITES_DIR / "shop" / "robots.txt").read_text(encoding="utf-8"), ctype="text/plain; charset=utf-8")
             elif path == "/":
                 page("Home", shop.home())
             elif path == "/search":
@@ -349,6 +385,14 @@ def _make_handler(site: str, state: SiteState) -> type[BaseHTTPRequestHandler]:
                 page(p["name"], shop.item(p))
             elif path == "/cart":
                 page("Cart", shop.cart(cart))
+            elif path == "/logo.png":
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(_PNG)))
+                self.end_headers()
+                self.wfile.write(_PNG)
+            elif path == "/login":
+                page("Sign in", _LOGIN)
             elif path == "/admin":
                 page("Admin", "<h1>Admin</h1><p>Staff only.</p>")
             else:
