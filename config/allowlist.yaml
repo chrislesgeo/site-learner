@@ -7,3 +7,13 @@ domains:
   - domain: localhost
     reason: Local fixture sites served by the test suite (fixtures/sites/).
     fixture: true
+
+  # Live test sites (checked 2026-12-01). Zyte's scraping sandboxes: toscrape.com
+  # calls Books "a fictional bookstore that desperately wants to be scraped" and
+  # "a safe place for beginners learning web scraping and for developers
+  # validating their scraping technologies". No robots.txt (404), no terms page,
+  # no stated rate limits; default politeness (1 page / 2 s) applies.
+  - domain: books.toscrape.com
+    reason: Scraping sandbox (Zyte). Read-only fake bookstore; categories, pagination, item pages.
+  - domain: quotes.toscrape.com
+    reason: Scraping sandbox (Zyte). Quotes with tags, pagination, fake login (any user/password).
