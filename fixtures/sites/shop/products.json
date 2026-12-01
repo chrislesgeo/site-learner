@@ -1,0 +1,12 @@
+[
+  {"slug": "trail-runner-x", "name": "Trail Runner X", "category": "shoes", "price": 89.00, "description": "Grippy trail running shoe with a rock plate."},
+  {"slug": "road-racer-2", "name": "Road Racer 2", "category": "shoes", "price": 129.00, "description": "Light road running shoe for race day."},
+  {"slug": "daily-trainer", "name": "Daily Trainer", "category": "shoes", "price": 64.50, "description": "Cushioned running shoe for easy miles."},
+  {"slug": "canvas-sneaker", "name": "Canvas Sneaker", "category": "shoes", "price": 39.99, "description": "Classic low-top canvas sneaker."},
+  {"slug": "hiking-boot-pro", "name": "Hiking Boot Pro", "category": "shoes", "price": 159.00, "description": "Waterproof leather hiking boot."},
+  {"slug": "running-socks-3pk", "name": "Running Socks (3 pack)", "category": "socks", "price": 15.00, "description": "Breathable running socks, three pairs."},
+  {"slug": "wool-hiking-socks", "name": "Wool Hiking Socks", "category": "socks", "price": 22.00, "description": "Merino wool socks for long hikes."},
+  {"slug": "day-pack-20l", "name": "Day Pack 20L", "category": "bags", "price": 49.00, "description": "Light 20 litre backpack for day trips."},
+  {"slug": "running-vest", "name": "Running Vest", "category": "bags", "price": 75.00, "description": "Hydration vest for trail running."},
+  {"slug": "gym-duffel", "name": "Gym Duffel", "category": "bags", "price": 35.00, "description": "Roomy duffel bag with a shoe pocket."}
+]

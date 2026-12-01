@@ -1,0 +1,9 @@
+# Domains that site-learner may explore. A domain goes here only if its terms
+# allow automated access (CLAUDE.md hard rule 8). Write down why.
+domains:
+  - domain: 127.0.0.1
+    reason: Local fixture sites served by the test suite (fixtures/sites/).
+    fixture: true
+  - domain: localhost
+    reason: Local fixture sites served by the test suite (fixtures/sites/).
+    fixture: true

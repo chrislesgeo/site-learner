@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>$title · Fixture Shop</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 0 1rem 6rem; }
+  header { display: flex; gap: 1rem; align-items: center; padding: .75rem 0; border-bottom: 1px solid #ccc; }
+  header nav { display: flex; gap: 1rem; }
+  .price { font-weight: bold; }
+  #cookie-banner { position: fixed; bottom: 0; left: 0; right: 0; background: #222; color: #fff; padding: 1rem; display: flex; gap: 1rem; align-items: center; }
+  .filters { display: flex; gap: .75rem; align-items: end; margin: 1rem 0; }
+  .filters label { display: flex; flex-direction: column; font-size: .85rem; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/"><strong>Fixture Shop</strong></a>
+  <form role="search" action="/search" method="get">
+    <input type="search" name="q" aria-label="$search_label" placeholder="$search_label" data-testid="$search_testid" value="$query">
+    <button type="submit">$search_button</button>
+  </form>
+  <nav aria-label="Main">
+    <a href="/search?category=shoes">Shoes</a>
+    <a href="/search?category=socks">Socks</a>
+    <a href="/search?category=bags">Bags</a>
+    <a href="/cart" data-testid="cart-link">Cart ($cart_count)</a>
+  </nav>
+</header>
+<main>
+$content
+</main>
+$banner
+</body>
+</html>

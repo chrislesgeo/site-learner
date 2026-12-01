@@ -1,0 +1,14 @@
+# Defaults apply to every domain; per_domain entries override single fields.
+defaults:
+  min_interval_s: 2.0         # at most one navigation per 2 s
+  max_pages_per_run: 60
+  backoff_initial_s: 5.0      # on 429/503
+  backoff_max_s: 120.0
+  max_retries: 3
+  respect_robots: true
+
+per_domain:
+  127.0.0.1:
+    min_interval_s: 0.0       # local fixtures: no need to wait
+  localhost:
+    min_interval_s: 0.0

@@ -1,0 +1,18 @@
+# secrets and local-only data (see CLAUDE.md hard rules 4-6)
+.env
+state/
+accounts/
+runs/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# browser binaries
+lightpanda
+lightpanda.exe
