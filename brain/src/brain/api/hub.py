@@ -89,6 +89,9 @@ class Hub:
         self.drivers: dict[str, Any] = {}  # run_id -> RelayDriver
         self._run_replies: dict[str, asyncio.Future[dict[str, Any]]] = {}
         self._changed = asyncio.Condition()
+        # hooks set by the job board (learn/jobs.py): recording uploads, accepted jobs
+        self.on_recording: Any = None
+        self.on_job_accept: Any = None
         self.app = self._make_app()
 
     # ---- connections ------------------------------------------------------------------
@@ -172,6 +175,12 @@ class Hub:
             fut = self._run_replies.get(raw["run_id"])
             if fut and not fut.done():
                 fut.set_result(raw)
+        elif t == "recording":
+            if self.on_recording is not None:
+                await self.on_recording(conn.device_id, raw["recording"])
+        elif t == "job_accept":
+            if self.on_job_accept is not None:
+                await self.on_job_accept(conn.device_id, raw["job_ids"])
         else:
             driver = self.drivers.get(raw.get("run_id", ""))
             if driver is not None:

@@ -258,8 +258,9 @@ def test_builds_match_the_approved_manifest(extension_dist):
         for f in d.rglob("*.js"):
             src = f.read_text(encoding="utf-8")
             assert not re.search(r"\beval\s*\(|new Function\s*\(", src), f
-            if f.name == "page-helpers.js":
-                continue  # the helpers only handle URLs of the page they read
-            # no remote addresses: only the brain on 127.0.0.1 and the side panel's placeholder
-            hosts = set(re.findall(r"https?://([a-z0-9.-]+\.[a-z]{2,})", src)) - {"www.example.com"}
+            # no remote addresses in code or strings: only the brain on 127.0.0.1 and the side
+            # panel's placeholder. Comment lines are skipped (the bundled accessibility library
+            # links to the specs it implements).
+            code = "\n".join(ln for ln in src.splitlines() if not re.match(r"\s*(//|/\*|\*)", ln))
+            hosts = set(re.findall(r"https?://([a-z0-9.-]+\.[a-z]{2,})", code)) - {"www.example.com"}
             assert not hosts, f"{f}: remote addresses in the bundle: {hosts}"

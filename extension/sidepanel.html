@@ -60,6 +60,49 @@
   </form>
 </section>
 
+<section id="builder">
+  <h2>Builder tools</h2>
+  <label class="check"><input type="checkbox" id="builder-toggle" data-testid="builder-toggle"> I build skills (record demonstrations)</label>
+
+  <div id="rec-idle" hidden>
+    <p>Open the site's page in this window, then record yourself doing one task the site offers.</p>
+    <form id="rec-form" class="stack">
+      <label for="rec-name">Skill name</label>
+      <input id="rec-name" placeholder="search_products" pattern="[a-z][a-z0-9_]*" required>
+      <label for="rec-goal">What it does</label>
+      <input id="rec-goal" placeholder="Search the catalogue" required>
+      <label for="rec-site">Site</label>
+      <input id="rec-site" placeholder="example.com (optional)">
+      <button type="submit" id="rec-start" data-testid="rec-start">Record</button>
+    </form>
+  </div>
+
+  <div id="rec-live" class="card" hidden data-testid="rec-live">
+    <h3>Recording <span id="rec-live-name"></span></h3>
+    <p><span id="rec-count">0</span> actions so far. Do the task as usual. Final buttons (Place order, Pay...) are
+      not clicked: clicking one ends the recording there.</p>
+    <button type="button" id="rec-stop" data-testid="rec-stop">Stop</button>
+  </div>
+
+  <div id="rec-review" class="card" hidden data-testid="rec-review">
+    <h3>Review <span id="rec-review-name"></span></h3>
+    <p id="rec-final" hidden></p>
+    <p>For each value you typed: give it a name if it changes from use to use (like <code>query</code>);
+      leave it empty if it's always the same.</p>
+    <ol id="rec-values"></ol>
+    <div class="row">
+      <button type="button" id="rec-upload" data-testid="rec-upload">Upload</button>
+      <button type="button" id="rec-discard" data-testid="rec-discard">Discard</button>
+    </div>
+  </div>
+
+  <div id="jobs" hidden>
+    <h3>Checks to run</h3>
+    <p>New skills are tried a few times in your browser before anyone uses them.</p>
+    <ul id="job-list" data-testid="jobs"></ul>
+  </div>
+</section>
+
 <section id="privacy">
   <h2>What leaves your browser</h2>
   <p>During a run: what the agent reads in its own tab (element names, extracted text) and that tab's URLs.

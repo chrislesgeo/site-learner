@@ -1,6 +1,6 @@
 # Open issues
 
-Status as of 2026-12-02, after Phase 2 (extension relay, ws hub, RelayDriver). Old-design issues that no longer apply (robots.txt wildcard
+Status as of 2026-12-02, after Phase 3 (recorder, skill builder, validation jobs). Old-design issues that no longer apply (robots.txt wildcard
 parsing, Lightpanda routing, the Chromium route guard, the 0.3 s click grace,
 storage-state logins) were dropped with the code they were about; they are in
 git history at `7a0e0f8`.
@@ -88,6 +88,29 @@ choice SPEC doesn't settle: CLAUDE.md says the human decides.
   are tested.
 - **Fix:** a manual check in a headed test profile (not a real one) before release.
 
+### 33. The builder model hasn't run for real yet
+- **What:** Phase 3 works without the model: a deterministic compiler turns a
+  recording into a complete skill, URL promotion and validation are code. The
+  model's refine / extra inputs / repair steps are tested with FakeClient only.
+  Without it, validation inputs for text params repeat the recorded value.
+- **Fix:** with `ANTHROPIC_API_KEY` in `.env`, run `brain build-skill <id> --llm`
+  on a fixture recording, check the cost line, then compare skills with and
+  without the model. Covers #10 too.
+
+### 34. A clicked item can't become a parameter
+- **What:** the review step offers typed and selected values as parameters, not
+  the text of a clicked link. `open_item` built from a demo always opens the item
+  that was clicked. The model can generalise it (`{item_name}` in the link's
+  name); the deterministic compiler can't.
+- **Fix:** list clicked link texts in the review too, and record the choice as
+  `value_kind` on click events (schema change, both sides).
+
+### 35. Real-site validation jobs are untested on real sites
+- **What:** the job flow (offer, Accept, validation in the builder's browser)
+  is tested end to end on fixture sites only. Each job opens one agent run for
+  all its inputs (about 4 pages per input, within the 30-page budget).
+- **Fix:** first real job when you next record on a granted site (live, your call).
+
 ---
 
 ## Low
@@ -113,9 +136,6 @@ choice SPEC doesn't settle: CLAUDE.md says the human decides.
     1.25×, reads at 0.1× the input price). Confirm against the pricing page.
 17. **Line endings:** git warns about CRLF→LF on Windows. Add a
     `.gitattributes` with `* text=auto eol=lf`.
-18. **Recordings retention** isn't set: `config/retention.yaml` covers raw runs
-    (SPEC says 7 days); recordings are builders' data and their retention isn't
-    specified.
 19. **toscrape.com sandboxes** were the old live-test sites. Under the new
     design they'd be `automation: allowed`, `cloud_ok: true` candidates for
     Phase 4 live checks. Not set up yet.
@@ -158,6 +178,16 @@ terms were not checked (Myntra's forbid automation). `sites/*/site.json` say so.
     passed (50/40/40/9 rows), no challenges, no refused commands. Myntra was
     refused by the extension's blocklist, as designed. Nykaa: not granted, not run.
     Search by URL avoided typing, so the focus race (#23) could not occur.
+
+## Resolved in Phase 3
+
+- **Recordings retention** (was #18): `config/retention.yaml` `recordings_days: 30`;
+  `brain purge-recordings` deletes older ones.
+- **Recorder pitfalls found in e2e:** Enter followed by `change` sent a typed
+  value twice; Chrome's synthetic click on the submit button after Enter was
+  recorded as a real click (the skill then re-submitted the search). Both are
+  filtered in the recorder. Clicks on the site's cookie-banner button are
+  dropped by the compiler (the executor handles banners on every run).
 
 ---
 

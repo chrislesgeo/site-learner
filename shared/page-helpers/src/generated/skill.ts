@@ -99,6 +99,15 @@ export type RecordingEvent =
       target: RecordedTarget;
       value?: string;
       value_kind: ValueKind;
+      /**
+       * select only: the <select>'s options when it changed (enum inference)
+       *
+       * @maxItems 100
+       */
+      options?: {
+        value: string;
+        label: string;
+      }[];
     }
   | {
       t: number;

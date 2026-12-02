@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build && vite build --mode test",
+    "build": "tsc --noEmit && vite build && vite build -c vite.recorder.config.ts && vite build --mode test && vite build -c vite.recorder.config.ts --mode test",
     "test": "vitest run",
     "e2e": "pnpm build && cd ../brain && uv run pytest tests/e2e -m \"not live\""
   },

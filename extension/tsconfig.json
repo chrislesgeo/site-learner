@@ -4,6 +4,7 @@
     "src",
     "tests",
     "vite.config.ts",
+    "vite.recorder.config.ts",
     "vitest.config.ts"
   ],
   "compilerOptions": {

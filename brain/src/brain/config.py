@@ -77,6 +77,7 @@ class PolitenessConfig(_Strict):
 
 class RetentionConfig(_Strict):
     raw_runs_days: int = Field(7, ge=1)
+    recordings_days: int = Field(30, ge=1)
 
 
 # ---- loader ----------------------------------------------------------------

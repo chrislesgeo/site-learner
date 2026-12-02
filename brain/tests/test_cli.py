@@ -13,7 +13,7 @@ def test_config_command() -> None:
 
 
 def test_stubs_say_not_implemented() -> None:
-    for args in (["build-skill", "rec_1"], ["validate", "example-shop.test"],
+    for args in (["validate", "example-shop.test"],
                  ["report", "example-shop.test"]):
         r = runner.invoke(app, args)
         assert r.exit_code == 1, args
@@ -29,3 +29,16 @@ def test_fixtures_serve_rejects_unknown_site() -> None:
 def test_old_commands_are_gone() -> None:
     for cmd in ("explore", "login"):
         assert runner.invoke(app, [cmd, "x"]).exit_code != 0
+
+
+def test_import_devtools_refuses_passwords(tmp_path) -> None:
+    import json
+
+    from .test_learn import DEVTOOLS
+
+    bad = json.loads(json.dumps(DEVTOOLS))
+    bad["steps"][3]["selectors"] = [["#password"]]
+    f = tmp_path / "export.json"
+    f.write_text(json.dumps(bad), encoding="utf-8")
+    r = runner.invoke(app, ["import-devtools", str(f), "--site", "shop.fixture.test", "--name", "sign_in"])
+    assert r.exit_code == 1 and "import refused" in r.output

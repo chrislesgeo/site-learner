@@ -1,3 +1,4 @@
 # How long raw run data is kept before the retention job deletes it
 # (CLAUDE.md hard rule 9, SPEC §13).
 raw_runs_days: 7          # runs/<run_id>.json
+recordings_days: 30       # recordings/<id>.json (builders' raw demonstrations; the skill keeps a scrubbed copy)

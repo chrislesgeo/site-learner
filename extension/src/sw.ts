@@ -7,7 +7,11 @@
 
 import { AgentRun, type PauseReason, type RunStartMsg } from "./agent";
 import { BLOCKED_HOSTS, BRAIN_HTTP, BRAIN_WS } from "./config";
-import type { PanelRequest, PanelState } from "./messages";
+import type { JobOffer, PanelRequest, PanelState } from "./messages";
+import {
+  discardRecording, finishRecording, loadRecording, onRecorderMessage, onTabUrl, recView, recordingTab,
+  startRecording, stopRecording,
+} from "./recording";
 import { type ExpectFocus, type Fingerprint, RelayError, originOf } from "./relay";
 
 const PING_MS = 20_000;
@@ -24,6 +28,8 @@ let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let connection: PanelState["connection"] = "unpaired";
 let lastError: string | null = null;
 let run: AgentRun | null = null;
+let jobs: JobOffer[] = [];
+let lastSiteTab: number | null = null; // the last http(s) tab the builder looked at (Record targets it)
 
 // ---- storage -----------------------------------------------------------------------
 
@@ -49,6 +55,9 @@ async function panelState(): Promise<PanelState> {
     lastError,
     grantedOrigins: (perms.origins ?? []).filter((o) => !o.includes("*.")),
     run: run ? structuredClone(run.view) : null,
+    role: (await stored()).role === "builder" ? "builder" : "user",
+    recording: recView(),
+    jobs: structuredClone(jobs),
   };
 }
 
@@ -273,8 +282,15 @@ async function handle(msg: Msg): Promise<void> {
       if (r) await endRun(null);
       return;
     }
+    case "job_offer": {
+      // validation jobs for a builder (SPEC §6.4): shown in the side panel, run only after Accept
+      const offered = Array.isArray(msg.jobs) ? (msg.jobs as JobOffer[]) : [];
+      jobs = [...jobs.filter((j) => !offered.some((o) => o.job_id === j.job_id)), ...offered].slice(-20);
+      await pushState();
+      return;
+    }
     default:
-      return; // step types for later phases (job_offer, ...) are ignored for now
+      return;
   }
 }
 
@@ -303,9 +319,24 @@ chrome.debugger.onEvent.addListener((source, method, params) => {
 
 // ---- side panel requests ---------------------------------------------------------------------
 
-chrome.runtime.onMessage.addListener((req: PanelRequest, sender, reply) => {
-  // Only our own extension pages (the side panel) talk to the service worker.
+async function siteTab(): Promise<chrome.tabs.Tab> {
+  const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (active?.url && /^https?:/.test(active.url)) return active;
+  if (lastSiteTab !== null) return chrome.tabs.get(lastSiteTab);
+  throw new Error("open the site's page in this window first");
+}
+
+chrome.runtime.onMessage.addListener((raw: { kind?: string }, sender, reply) => {
+  // The recorder content script, only from the tab being recorded.
+  if (raw?.kind === "rec_event") {
+    if (sender.id === chrome.runtime.id && sender.tab?.id !== undefined && sender.tab.id === recordingTab()) {
+      void onRecorderMessage(raw as Record<string, unknown>).then(() => pushState());
+    }
+    return false;
+  }
+  // Everything else only from our own extension pages (the side panel).
   if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(""))) return false;
+  const req = raw as PanelRequest;
   void (async () => {
     try {
       switch (req.kind) {
@@ -343,6 +374,31 @@ chrome.runtime.onMessage.addListener((req: PanelRequest, sender, reply) => {
         case "permissions_changed":
           send(await hello());
           break;
+        case "set_role":
+          await chrome.storage.local.set({ role: req.builder ? "builder" : "user" });
+          send(await hello());
+          break;
+        case "rec_start":
+          if ((await stored()).role !== "builder") throw new Error("recording is for builders");
+          await startRecording(await siteTab(), req.name, req.goal, req.site);
+          break;
+        case "rec_stop":
+          await stopRecording();
+          break;
+        case "rec_discard":
+          await discardRecording();
+          break;
+        case "rec_upload": {
+          if (connection !== "connected") throw new Error("not connected to the brain");
+          send({ type: "recording", recording: await finishRecording(req.params) });
+          break;
+        }
+        case "job_accept":
+          if (jobs.some((j) => j.job_id === req.job_id)) {
+            send({ type: "job_accept", job_ids: [req.job_id] });
+            jobs = jobs.filter((j) => j.job_id !== req.job_id);
+          }
+          break;
       }
       reply({ ok: true, state: await panelState() });
     } catch (e) {
@@ -352,6 +408,17 @@ chrome.runtime.onMessage.addListener((req: PanelRequest, sender, reply) => {
   return true; // reply asynchronously
 });
 
+chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
+  if (info.url) void onTabUrl(tabId, info.url).then(() => pushState());
+  if (tab.url && /^https?:/.test(tab.url) && tab.active) lastSiteTab = tabId;
+});
+
+chrome.tabs.onActivated.addListener(async ({ tabId }) => {
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  if (tab?.url && /^https?:/.test(tab.url)) lastSiteTab = tabId;
+});
+
+void loadRecording();
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => undefined);
 chrome.runtime.onStartup.addListener(() => void connect());
 chrome.runtime.onInstalled.addListener(() => void connect());

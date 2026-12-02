@@ -22,3 +22,8 @@ form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 input { font: inherit; padding: 4px 6px; flex: 1; min-width: 8em; }
 ol, ul { padding-left: 20px; }
 #granted li { display: flex; justify-content: space-between; gap: 8px; }
+.stack { flex-direction: column; align-items: stretch; }
+.check { display: flex; gap: 6px; align-items: center; }
+#rec-values li { margin: 4px 0; }
+#rec-values input { width: 10em; flex: none; }
+.secret { color: var(--muted); font-style: italic; }

@@ -362,7 +362,15 @@
             "type": {"enum": ["input", "select"]},
             "target": {"$ref": "#/$defs/RecordedTarget"},
             "value": {"type": "string"},
-            "value_kind": {"$ref": "#/$defs/ValueKind"}
+            "value_kind": {"$ref": "#/$defs/ValueKind"},
+            "options": {
+              "description": "select only: the <select>'s options when it changed (enum inference)",
+              "type": "array", "maxItems": 100,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["value", "label"],
+                "properties": {"value": {"type": "string"}, "label": {"type": "string"}}
+              }
+            }
           },
           "if": {"properties": {"value_kind": {"const": "secret"}}},
           "then": {"not": {"required": ["value"]}},

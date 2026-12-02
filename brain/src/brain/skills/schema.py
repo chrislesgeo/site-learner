@@ -341,12 +341,18 @@ class ClickEvent(_Strict):
     target: RecordedTarget
 
 
+class SelectOption(_Strict):
+    value: str
+    label: str
+
+
 class InputEvent(_Strict):
     t: Ms
     type: Literal["input", "select"]
     target: RecordedTarget
     value: str | None = None
     value_kind: ValueKind
+    options: Annotated[list[SelectOption], Field(max_length=100)] | None = None
 
     @model_validator(mode="after")
     def _secret_has_no_value(self) -> Self:

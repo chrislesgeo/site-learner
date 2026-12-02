@@ -48,6 +48,8 @@ function render(s: PanelState): void {
     return li;
   }));
 
+  renderBuilder(s);
+
   const run = s.run;
   $("run").hidden = !run;
   if (!run) return;
@@ -75,6 +77,71 @@ function render(s: PanelState): void {
     $("handoff-text").textContent = h.text;
   }
 }
+
+function renderBuilder(s: PanelState): void {
+  const builder = s.role === "builder";
+  ($("builder-toggle") as HTMLInputElement).checked = builder;
+  const r = s.recording;
+  $("rec-idle").hidden = !builder || !!r;
+  $("rec-live").hidden = !r || r.status !== "recording";
+  $("rec-review").hidden = !r || r.status !== "review";
+  $("jobs").hidden = !builder || s.jobs.length === 0;
+  $("job-list").replaceChildren(...s.jobs.map((j) => {
+    const li = document.createElement("li");
+    li.textContent = `${j.skill} on ${j.site}: ${j.inputs} tries, about ${j.estimated_pages} pages `;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Accept";
+    btn.dataset.testid = `job-accept-${j.job_id}`;
+    btn.addEventListener("click", () => void ask({ kind: "job_accept", job_id: j.job_id }));
+    li.append(btn);
+    return li;
+  }));
+  if (!r) return;
+  $("rec-live-name").textContent = r.name;
+  $("rec-count").textContent = String(r.events);
+  $("rec-review-name").textContent = `${r.name} on ${r.site}`;
+  $("rec-final").hidden = !r.final;
+  $("rec-final").textContent = r.final ? `Stopped at the final button ${r.final} (not clicked).` : "";
+  const list = $("rec-values");
+  if (r.status === "review" && list.dataset.for !== `${r.name}:${r.values.length}`) {
+    list.dataset.for = `${r.name}:${r.values.length}`;
+    list.replaceChildren(...r.values.map((v) => {
+      const li = document.createElement("li");
+      if (v.secret) {
+        li.innerHTML = "";
+        li.append(Object.assign(document.createElement("span"), {
+          className: "secret", textContent: `${v.label}: secret, not recorded` }));
+        return li;
+      }
+      const input = Object.assign(document.createElement("input"), { placeholder: "param name" });
+      input.dataset.index = String(v.index);
+      input.dataset.testid = `param-${v.index}`;
+      input.setAttribute("aria-label", `Parameter name for ${v.label}`);
+      li.append(Object.assign(document.createElement("span"), { textContent: `${v.label}: "${v.value ?? ""}" ` }), input);
+      return li;
+    }));
+  }
+}
+
+$("builder-toggle").addEventListener("change", (ev) =>
+  void ask({ kind: "set_role", builder: (ev.target as HTMLInputElement).checked }));
+
+$("rec-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  await ask({ kind: "rec_start", name: ($("rec-name") as HTMLInputElement).value.trim(),
+    goal: ($("rec-goal") as HTMLInputElement).value.trim(), site: ($("rec-site") as HTMLInputElement).value.trim() });
+});
+$("rec-stop").addEventListener("click", () => void ask({ kind: "rec_stop" }));
+$("rec-discard").addEventListener("click", () => void ask({ kind: "rec_discard" }));
+$("rec-upload").addEventListener("click", () => {
+  const params: Record<string, string> = {};
+  for (const input of Array.from(document.querySelectorAll<HTMLInputElement>("#rec-values input"))) {
+    const name = input.value.trim();
+    if (name && input.dataset.index) params[input.dataset.index] = name;
+  }
+  void ask({ kind: "rec_upload", params });
+});
 
 $("pair-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();

@@ -538,9 +538,9 @@ Build in order. Each phase ends with green offline tests and a commit.
   idle service worker survives 5 minutes. STOP detaches the debugger within 1 s.
 
 ### Phase 3: recorder and skill builder
-- [ ] Recorder (§4.8) with param/literal marking and final auto-stop
-- [ ] DevTools Recorder JSON import
-- [ ] `generate.py` (pass 1 + URL promotion), validation jobs (`job_offer` →
+- [x] Recorder (§4.8) with param/literal marking and final auto-stop
+- [x] DevTools Recorder JSON import
+- [x] `generate.py` (pass 1 + URL promotion), validation jobs (`job_offer` →
       `job_accept` → `validate` runs), feedback loop, `notes.md`
 - **Accept:** on the fixture shop, 6 recorded demos produce ≥5 `active`
   skills, each validated with ≥3 inputs. `search_products` gets a working
