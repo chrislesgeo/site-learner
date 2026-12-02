@@ -93,6 +93,7 @@ class SiteState:
     deletions: int = 0
     drift: bool = False
     block_after: int = 3
+    deny_403: bool = False  # blocked: answer with an Akamai-style 403 page instead
     # statuses to return for the next requests, e.g. [503, 429] (Retry-After: 0)
     fail_next: list[int] = field(default_factory=list)
     other_url: str | None = None  # off_origin only
@@ -442,6 +443,9 @@ def _make_handler(site: str, state: SiteState) -> type[BaseHTTPRequestHandler]:
         def _blocked(self) -> None:
             path = urlsplit(self.path).path
             if state.requests > state.block_after:
+                if state.deny_403:
+                    return self._send("<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1>"
+                                      "<p>You don't have permission to access this page.</p></body></html>", 403)
                 return self._static("captcha.html")
             if self._static(path):
                 return

@@ -338,7 +338,15 @@ export function findAll(loc: Locator, scope?: Element): Element[] {
         return l !== null && nameMatches(loc.pattern, l);
       });
     case "text": {
-      const hits = elements().filter((el) => textContains(loc.pattern, el.textContent ?? ""));
+      // textContent glues block elements together ("NandiniPasteurised"), innerText
+      // doesn't but needs layout: filter cheaply, then confirm on the rendered text.
+      const squash = (s: string) => s.replace(/\s+/g, "").toLowerCase();
+      const want = loc.pattern.kind === "exact" ? squash(loc.pattern.value) : null;
+      const hits = elements().filter((el) => {
+        const raw = el.textContent ?? "";
+        if (want !== null) return squash(raw).includes(want) && textContains(loc.pattern, textOf(el));
+        return textContains(loc.pattern, raw) || textContains(loc.pattern, textOf(el));
+      });
       // keep the deepest: drop elements that contain another hit
       const ancestorsOfHits = new Set<Element>();
       for (const h of hits) {

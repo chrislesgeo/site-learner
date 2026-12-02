@@ -117,6 +117,11 @@ class SkillResult:
         return self.status in HANDOFFS
 
 
+def _identity(el: dict[str, Any]) -> tuple[str | None, str, str | None]:
+    """(role, name, tag) of a resolve match or a focusInfo result."""
+    return el.get("role"), el.get("name") or "", el.get("tag")
+
+
 class _Stop(Exception):
     def __init__(self, status: Status, reason: str, **data: Any) -> None:
         super().__init__(reason)
@@ -171,12 +176,14 @@ class Executor:
         self._last_state: dict[str, Any] = {}
         self._before_action: tuple[int, str, str | None] | None = None
         self._res: SkillResult | None = None
+        self._focused: tuple[str | None, str, str | None] | None = None  # field we last typed into
 
     # ---- entry point ---------------------------------------------------------------
 
     async def run(self, skill: Skill, params: dict[str, Any] | None = None) -> SkillResult:
         res = SkillResult(skill.id, "failed")
         self._res = res
+        self._focused = None
         try:
             values = bind(skill.params, params or {})
         except ParamError as e:
@@ -358,6 +365,17 @@ class Executor:
         await self._state()
 
     async def _fill(self, target: dict[str, Any], value: str, t: StepTrace) -> None:
+        try:
+            await self._fill_once(target, value, t)
+        except _Stop as e:
+            if not e.reason.startswith("focus moved"):
+                raise
+            # an overlay took focus: dismiss what the site declares, then try once more
+            await self._handle_banners()
+            t.note = (t.note + "; " if t.note else "") + "retried after: " + e.reason[:80]
+            await self._fill_once(target, value, t)
+
+    async def _fill_once(self, target: dict[str, Any], value: str, t: StepTrace) -> None:
         m = await self._actionable(target, t)
         why = refuses_typing(m.info)
         if why:
@@ -372,8 +390,13 @@ class Executor:
             raise _Stop("failed", f"refusing to type into a {why} (hard rule 5)")
         if not fi.get("editable"):
             raise _Stop("failed", f"the focused element is not editable ({fi.get('tag')})")
+        self._check_focus(fi, _identity(m.info), "before typing")
         await self.driver.press("SelectAll")
         await self.driver.insert_text(value)
+        # a popup can take focus at any moment: make sure the text went where we meant
+        self._check_focus(await self.driver.helper("focusInfo", hazards=self._hazards), _identity(m.info),
+                          "while typing")
+        self._focused = _identity(m.info)
 
     async def _select(self, target: dict[str, Any], value: str, t: StepTrace) -> None:
         m = await self._resolve(target, t)
@@ -397,8 +420,11 @@ class Executor:
             hit = await self.driver.helper("hitTest", x=x, y=y, hazards=self._hazards)
             await self.guard.check(hit, await self._fingerprint(hit))
             await self.driver.click(x, y)
+            self._focused = _identity(m.info)
+        fi = await self.driver.helper("focusInfo", hazards=self._hazards)
+        if self._focused is not None:
+            self._check_focus(fi, self._focused, f"before {key}")
         if key in NAV_KEYS:
-            fi = await self.driver.helper("focusInfo", hazards=self._hazards)
             el = fi.get("enter_target") if key == "Enter" else fi.get("space_target")
             if el:
                 await self.guard.check(el, await self._fingerprint(el))
@@ -492,6 +518,9 @@ class Executor:
             raise _Stop(self._paused_status(self.driver.paused), f"run paused: {self.driver.paused}")
         if not st:
             return
+        if st.get("http_status") == 403 and st.get("page_type") is None:
+            raise _Stop("challenge", "blocked (HTTP 403): hand the tab to the user",
+                        markers=["http_status=403", *st.get("challenge_reasons", [])])
         if st.get("challenge"):
             raise _Stop("challenge", "challenge page: hand the tab to the user",
                         markers=st.get("challenge_reasons", []))
@@ -538,6 +567,13 @@ class Executor:
                 url = trace_url(await self.driver.current_url())
                 self._res.trace.append(StepTrace(None, "click", matched=m.locator, url_after=url,
                                                  note="dismissed cookie banner"))
+
+    @staticmethod
+    def _check_focus(fi: dict[str, Any], want: tuple[str | None, str, str | None], when: str) -> None:
+        if _identity(fi) != want:
+            raise _Stop("failed", f"focus moved {when}: expected {want[0]} {want[1]!r}, "
+                                  f"focus is on {fi.get('role') or fi.get('tag')} {fi.get('name')!r} "
+                                  "(a popup or overlay may have taken it)")
 
     async def _mark_action(self) -> None:
         self._before_action = (self.driver.navigations, await self.driver.current_url(),

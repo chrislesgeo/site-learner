@@ -83,6 +83,7 @@ class DirectCdpDriver:
         self.dialog: dict[str, Any] | None = None
         self.events: list[dict[str, Any]] = []  # forwarded events, as the relay would send them
         self.relay_calls = 0
+        self.navigation_log: list[dict[str, Any]] = []  # main-frame URL changes, for traces
         self.bytes = 0
         self._page_for_tests: Any = None  # Playwright page; tests use it to act as the user
 
@@ -113,7 +114,8 @@ class DirectCdpDriver:
 
     async def _start(self) -> None:
         for ev in ("Page.frameNavigated", "Page.loadEventFired", "Page.domContentEventFired",
-                   "Page.lifecycleEvent", "Page.javascriptDialogOpening", "Page.javascriptDialogClosed"):
+                   "Page.lifecycleEvent", "Page.javascriptDialogOpening", "Page.javascriptDialogClosed",
+                   "Page.navigatedWithinDocument"):
             self._cdp.on(ev, lambda params, ev=ev: self._on_event(ev, params))
         await self.send("Page.enable", {})
         tree = await self._raw("Page.getFrameTree", {})
@@ -128,9 +130,15 @@ class DirectCdpDriver:
             self._url = frame.get("url", self._url)
             self._ctx = None  # the isolated world died with the old document
             self._navigations += 1
+            self.navigation_log.append({"t": time.monotonic(), "url": self._url, "kind": "document"})
             self.run.pacer.note_navigation()
-            if origin_of(self._url) not in self.run.granted_origins and not self._url.startswith("about:"):
+            if (origin_of(self._url) not in self.run.granted_origins
+                    and not self._url.startswith(("about:", "chrome-error:"))):
                 self.paused = "off_origin"
+        elif method == "Page.navigatedWithinDocument":  # pushState / hash: internal only, not forwarded
+            if params.get("frameId") == self._main_frame:
+                self._url = params.get("url", self._url)
+                self.navigation_log.append({"t": time.monotonic(), "url": self._url, "kind": "same_document"})
         elif method == "Page.loadEventFired":
             self._loads += 1
         elif method == "Page.javascriptDialogOpening":
@@ -235,6 +243,17 @@ class DirectCdpDriver:
 
     async def insert_text(self, text: str) -> None:
         await self.send("Input.insertText", {"text": text})
+
+    async def type_keys(self, text: str, interval_s: float = 0.03) -> None:
+        """Type one key event per character at a fixed rate, for fields that ignore
+        Input.insertText (CLAUDE.md: compatibility, not to look human)."""
+        for ch in text:
+            k: dict[str, Any] = {"key": ch, "text": ch, "unmodifiedText": ch}
+            if ch == " ":
+                k |= {"code": "Space", "windowsVirtualKeyCode": 32}
+            await self.send("Input.dispatchKeyEvent", {"type": "keyDown", **k})
+            await self.send("Input.dispatchKeyEvent", {"type": "keyUp", "key": ch})
+            await asyncio.sleep(interval_s)
 
     async def press(self, key: str) -> None:
         try:

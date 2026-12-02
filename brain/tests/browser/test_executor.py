@@ -349,3 +349,34 @@ async def test_skills_that_start_anywhere(open_site, skill_id, params):
     else:
         assert r.ok, r.reason
     assert h.state.orders_placed == 0
+
+
+async def test_access_denied_page_counts_as_a_challenge(open_site):
+    h = await open_site("blocked")
+    h.state.block_after, h.state.deny_403 = 1, True
+    assert (await h.skill("open_page", {"page": 1})).ok
+    r = await h.skill("open_page", {"page": 2})
+    assert r.status == "challenge"
+    assert "http_status=403" in r.data["markers"] and "text=/^access denied$/i" in r.data["markers"]
+
+
+async def test_fill_fails_when_a_popup_takes_focus(open_site):
+    """A login popup grabs focus after the executor focused the search box (seen on a real site)."""
+    h = await open_site("shop")
+    assert (await h.skill("search_products", {"query": "bag"})).ok  # gets the cookie banner out of the way
+    await h.goto("/")
+    page = h.driver._page_for_tests  # the site's own script: steal focus as soon as the box gets it
+    await page.evaluate("""() => {
+      const pop = document.createElement('div');
+      pop.innerHTML = '<label>Phone <input id="phone" name="phone"></label><button>Request OTP</button>';
+      document.body.append(pop);
+      document.querySelector('input[name=q]').addEventListener('focus', () =>
+        setTimeout(() => document.getElementById('phone').focus(), 0));
+    }""")
+    before = len(h.state.paths)
+    r = await h.skill(without_fast_path(h.lib.skill("search_products")), {"query": "socks"})
+    assert r.status == "failed" and "focus moved" in r.reason
+    # The text may reach the wrong field (focus can move between the check and the
+    # keystroke), but Enter is never pressed into it: nothing is submitted.
+    assert not any("q=socks" in p or "phone" in p for p in h.state.paths[before:])
+    assert [t.op for t in r.trace if t.index is not None] == ["fill"]

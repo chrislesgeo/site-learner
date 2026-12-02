@@ -295,6 +295,7 @@ const GENERIC_CHALLENGE = [
   ".g-recaptcha", ".h-captcha", "[data-sitekey]", "#challenge-form", "#cf-challenge-running",
   "iframe[src*=recaptcha]", "iframe[src*=hcaptcha]", "iframe[src*='challenges.cloudflare.com']",
   "text=/verify (that )?you are (a )?human|are you a robot/i",
+  "text=/^access denied$/i", // Akamai and similar block pages
 ];
 
 const anyVisible = (locator: string) => findAll(parseLocator(locator)).some(isVisible);

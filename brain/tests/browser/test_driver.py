@@ -114,3 +114,23 @@ async def test_counts_relay_calls_and_bytes(open_site):
     calls, nbytes = h.driver.relay_calls, h.driver.bytes
     await h.driver.helper("snapshot", max_items=20)
     assert h.driver.relay_calls == calls + 1 and h.driver.bytes > nbytes
+
+
+async def test_text_locator_matches_text_split_over_blocks(open_site):
+    h = await open_site("hover_menu")
+    await h.goto("/cards")
+    r = await h.driver.helper("resolve", target={"alts": ["text=Brightwell Brass Desk Lamp", "text=Brightwell"]})
+    assert [loc["visible_count"] for loc in r["locators"]] == [1, 2]
+    assert r["locators"][0]["matches"][0]["tag"] == "a"
+    rows = await h.driver.helper("read", list="li", fields={"name": {"selector": "a"}})
+    assert rows["rows"][0]["name"] == "Brightwell Brass Desk Lamp"
+
+
+async def test_tracks_same_document_navigations(open_site):
+    h = await open_site("hover_menu")
+    await h.goto("/")
+    page = h.driver._page_for_tests  # the site itself calls pushState
+    await page.evaluate("history.pushState({}, '', '/products/lamps?x=1')")
+    await page.wait_for_timeout(100)
+    assert await h.driver.current_url() == h.url + "/products/lamps?x=1"
+    assert h.driver.navigation_log[-1]["kind"] == "same_document"

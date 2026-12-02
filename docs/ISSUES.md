@@ -1,7 +1,7 @@
 # Open issues
 
 Status as of 2026-12-02, after Phase 1 (page helpers, DirectCdpDriver,
-executor). Old-design issues that no longer apply (robots.txt wildcard
+executor) and a first live test on six Indian sites. Old-design issues that no longer apply (robots.txt wildcard
 parsing, Lightpanda routing, the Chromium route guard, the 0.3 s click grace,
 storage-state logins) were dropped with the code they were about; they are in
 git history at `7a0e0f8`.
@@ -143,6 +143,47 @@ choice SPEC doesn't settle: CLAUDE.md says the human decides.
 20. **Playwright dialogs:** DirectCdpDriver registers a no-op `dialog` listener
     so Playwright doesn't auto-dismiss dialogs (tests answer them as the user).
     Only matters for the test driver.
+
+---
+
+## From the live test (2026-12-02, six Indian sites)
+
+Hard rule 8 was waived by the owner for this one read-only test; the sites'
+terms were not checked (Myntra's forbid automation). `sites/*/site.json` say so.
+
+21. **High: hard rule 8 is enforced only by static checks.** The executor and
+    the driver run skills on `forbidden` sites without complaint. Before any
+    further live use: refuse to run on `forbidden` sites in code (with an
+    explicit, logged override for tests like this one), and do the terms checks.
+22. **High: new-tab links block open_item on 2–3 of 6 sites** (Myntra,
+    BigBasket, likely Nykaa). This is #4 for real; it needs the decision there.
+23. **Medium: popups take focus.** Flipkart's login popup can grab focus between
+    focusing the search box and typing. The executor now checks focus before
+    typing, after typing and before Enter, and retries a fill once after
+    dismissing declared overlays. A race remains: text can land in the wrong
+    field between a check and the keystroke; Enter is never pressed then.
+24. **Medium: the guard classifies non-interactive containers by their whole
+    text.** Clicking where an overlay `div` sits was blocked because the popup's
+    small print contains "confirm". Safe direction, but it will block ordinary
+    clicks on real sites. Limiting text matching to actionable elements is a
+    guard change. **Needs a yes.**
+25. **Medium: phone + OTP login forms are not detected as login pages**
+    (`login_form` needs a password field). Indian sites mostly log in by phone/OTP.
+    Detect OTP/phone login forms too (hard rule 5 hand-off).
+26. **Medium: overlays need their own hazard kind.** Flipkart's popup is declared
+    as `cookie_banner` because that is the only kind with a `dismiss` target.
+    Add a `dismissible_overlay` kind (schema change on both sides).
+27. **Medium: Flipkart's search doesn't submit on Enter** (insertText or per-key
+    typing). Unknown cause; try the search button.
+28. **Low: site-initiated navigations use the page budget** (Amazon reloads its
+    home page by itself ~0.8 s after load). Our own navigations kept >= 3 s.
+29. **Low: list fields must read what the locator later matches.** Nykaa titles
+    from image `alt` don't match the visible text; Amazon's first title link was
+    the "Sponsored" label. Builders should read visible titles.
+30. **Blocked sites:** Meesho and Ajio answered the home page with an Akamai
+    "Access Denied" (403); Swiggy refused at the network level (403). Counted as
+    challenges, no skills written. `pageState` now flags "Access Denied" pages
+    and the executor treats a 403 with no known page type as a challenge.
 
 ---
 
