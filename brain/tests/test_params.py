@@ -35,7 +35,11 @@ def test_fill_and_regex():
     assert fill("text={item_name}", {"item_name": "Trail Runner X"}) == "text=Trail Runner X"
     with pytest.raises(Unbound):
         fill("{sort}", {})
-    assert fill_regex("[?&]q={query}(&|$)", {"query": "a+b c"}) == r"[?&]q=a%2Bb\+c(&|$)"
+    assert fill_regex("[?&]q={query}(&|$)", {"query": "a+b c"}) == r"[?&]q=a%2Bb(?:\+|%20)c(&|$)"
+    pat = fill_regex("[?&]q={query}(&|$)", {"query": "running shoes"})
+    import re
+    assert re.search(pat, "/search?q=running+shoes") and re.search(pat, "/search?q=running%20shoes&x=1")
+    assert not re.search(pat, "/search?q=running%2Bshoes")
     assert fill_obj({"role": "link", "name": "{n}", "alts": ["text={n}"]}, {"n": "X"}) == {
         "role": "link", "name": "X", "alts": ["text=X"]}
     assert placeholders_in({"a": ["{x}", {"b": "{y} {x}"}], "n": 3}) == {"x", "y"}

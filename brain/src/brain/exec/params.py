@@ -121,8 +121,16 @@ def fill_url(template: str, values: Mapping[str, str]) -> str:
 
 
 def fill_regex(pattern: str, values: Mapping[str, str]) -> str:
-    """Substitute into a URL regex: values are form-encoded (as in a query string) and escaped."""
-    return PLACEHOLDER.sub(lambda m: re.escape(quote_plus(_need(values, m.group(1)))), pattern)
+    """Substitute into a URL regex: values are form-encoded and escaped.
+
+    A space may appear as `+` or `%20` (sites use both); a literal `+` is `%2B`,
+    so every `+` in the encoded value stands for a space.
+    """
+
+    def sub(m: re.Match[str]) -> str:
+        return re.escape(quote_plus(_need(values, m.group(1)))).replace(r"\+", r"(?:\+|%20)")
+
+    return PLACEHOLDER.sub(sub, pattern)
 
 
 def _need(values: Mapping[str, str], name: str) -> str:

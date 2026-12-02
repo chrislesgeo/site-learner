@@ -46,6 +46,7 @@ WAIVER = "owner waived hard rule 8 for the 2026-12-02 read-only live test"
 QUERIES = {"bigbasket.com": {"query": "milk"}, "nykaa.com": {"query": "lipstick"},
            "zomato.com": {"query": "biryani", "city": "bangalore"}}
 HOME_ONLY = ["meesho.com", "ajio.com", "swiggy.com"]  # blocked Playwright on 2026-12-02
+TYPED = "--typed" in sys.argv  # search through the search box (fill + Enter) instead of the URL
 
 
 def home_only_site(domain: str) -> Site:
@@ -101,6 +102,8 @@ async def test_site(hub: Hub, device_id: str, domain: str, site: Site, skills: d
             return report
         await d.step(f"Searching {domain}")
         search = skills["search_products"]
+        if TYPED and any(st.op == "fill" for st in search.steps):
+            search = search.model_copy(update={"fast_path": None})  # use the search box: typing + Enter
         r = await ex.run(search, QUERIES.get(domain, {"query": "running shoes"}))
         report["results"].append(summary(r))
         if r.ok:
@@ -149,7 +152,8 @@ async def main() -> None:
         if (p / "site.json").is_file():
             lib = load_library(p)
             plan.append((p.name, lib.site, lib.skills))
-    plan += [(d, home_only_site(d), {}) for d in HOME_ONLY]
+    if not TYPED:
+        plan += [(d, home_only_site(d), {}) for d in HOME_ONLY]
     for domain, site, skills in plan:
         if f"https://www.{domain}" not in granted:
             print(f"{domain}: not granted, skipped", flush=True)

@@ -141,8 +141,6 @@ terms were not checked (Myntra's forbid automation). `sites/*/site.json` say so.
 26. **Medium: overlays need their own hazard kind.** Flipkart's popup is declared
     as `cookie_banner` because that is the only kind with a `dismiss` target.
     Add a `dismissible_overlay` kind (schema change on both sides).
-27. **Medium: Flipkart's search doesn't submit on Enter** (insertText or per-key
-    typing). Unknown cause; try the search button.
 28. **Low: site-initiated navigations use the page budget** (Amazon reloads its
     home page by itself ~0.8 s after load). Our own navigations kept >= 3 s.
 29. **Low: list fields must read what the locator later matches.** Nykaa titles
@@ -191,6 +189,12 @@ terms were not checked (Myntra's forbid automation). `sites/*/site.json` say so.
   (approved 2026-12-02). The fixture popup test went from ~1 failure in 15 to
   15/15 (direct) and 8/8 (extension). The check and the key are still two calls
   into Chrome, so a window of a few ms remains.
+- **Flipkart's search didn't submit on Enter** (was #27): the login popup had
+  taken focus. Live test 3 (2026-12-02, real Chrome + extension, typed search):
+  the popup was dismissed by its ✕ hazard, typing and Enter reached the search
+  box, and Flipkart showed results. Amazon and BigBasket typed searches passed
+  too. The skill's URL check then failed only because Flipkart writes spaces as
+  `%20`; `url_matches` now accepts `+` or `%20`.
 - **Pacing on two clocks:** the brain waits 0.1 s past the minimum interval, so
   the extension's own check never sees 1.99 s.
 
