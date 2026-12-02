@@ -1,0 +1,38 @@
+{
+  "domain": "hover-menu.fixture.test",
+  "automation": {
+    "status": "allowed",
+    "checked": "2026-12-02",
+    "note": "local fixture site served by `brain fixtures serve`; no terms"
+  },
+  "cloud_ok": false,
+  "page_types": {
+    "home": {
+      "url_pattern": "^/$",
+      "landmarks": [
+        "role=navigation[name=Main]"
+      ]
+    },
+    "section": {
+      "url_pattern": "^/(products|help)/[a-z]+$",
+      "landmarks": [
+        "role=heading"
+      ]
+    }
+  },
+  "logged_in_marker": [],
+  "hazards": [],
+  "challenge_markers": [
+    "text=/verify you are human/i",
+    "iframe[src*=captcha]"
+  ],
+  "politeness": {
+    "min_interval_s": 2.0,
+    "max_pages_per_run": 30
+  },
+  "stats": {
+    "runs": 0,
+    "challenges": 0,
+    "handoffs": 0
+  }
+}

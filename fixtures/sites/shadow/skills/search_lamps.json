@@ -1,0 +1,72 @@
+{
+  "id": "search_lamps",
+  "site": "shadow.fixture.test",
+  "version": 1,
+  "status": "active",
+  "kind": "discover",
+  "description": "Search the lamp catalogue (the box is in a shadow root).",
+  "params": {
+    "query": {
+      "type": "string",
+      "required": true,
+      "examples": [
+        "brass"
+      ]
+    }
+  },
+  "pre": {
+    "page_types": [
+      "home"
+    ]
+  },
+  "steps": [
+    {
+      "op": "fill",
+      "target": {
+        "role": "searchbox",
+        "name": "Search lamps",
+        "alts": [
+          "[data-testid=shadow-search]",
+          "#q"
+        ]
+      },
+      "value": "{query}"
+    },
+    {
+      "op": "press",
+      "key": "Enter"
+    },
+    {
+      "op": "wait",
+      "for": {
+        "page_type": "search_results"
+      }
+    }
+  ],
+  "post": {
+    "page_type": "search_results",
+    "assert": [
+      {
+        "min_count": {
+          "selector": "[data-testid=result]",
+          "n": 1
+        }
+      }
+    ]
+  },
+  "final": false,
+  "hosts": [
+    "extension"
+  ],
+  "source": {
+    "kind": "hand_written"
+  },
+  "stats": {
+    "runs": 0,
+    "fails": 0,
+    "steps_total": 0,
+    "agentic_steps": 0,
+    "last_ok": null
+  },
+  "usage_log": []
+}

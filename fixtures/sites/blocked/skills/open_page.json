@@ -1,0 +1,58 @@
+{
+  "id": "open_page",
+  "site": "blocked.fixture.test",
+  "version": 1,
+  "status": "active",
+  "kind": "navigate",
+  "description": "Open one of the numbered pages.",
+  "params": {
+    "page": {
+      "type": "integer",
+      "required": true,
+      "examples": [
+        2
+      ]
+    }
+  },
+  "pre": {
+    "page_types": [
+      "home",
+      "page"
+    ]
+  },
+  "steps": [
+    {
+      "op": "goto",
+      "url": "/page{page}"
+    },
+    {
+      "op": "wait",
+      "for": {
+        "page_type": "page"
+      }
+    }
+  ],
+  "post": {
+    "page_type": "page",
+    "assert": [
+      {
+        "text_present": "Page {page}"
+      }
+    ]
+  },
+  "final": false,
+  "hosts": [
+    "extension"
+  ],
+  "source": {
+    "kind": "hand_written"
+  },
+  "stats": {
+    "runs": 0,
+    "fails": 0,
+    "steps_total": 0,
+    "agentic_steps": 0,
+    "last_ok": null
+  },
+  "usage_log": []
+}

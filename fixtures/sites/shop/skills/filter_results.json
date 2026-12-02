@@ -1,0 +1,130 @@
+{
+  "id": "filter_results",
+  "site": "shop.fixture.test",
+  "version": 1,
+  "status": "active",
+  "kind": "navigate",
+  "description": "Sort and filter the current search results.",
+  "params": {
+    "sort": {
+      "type": "enum",
+      "values": [
+        "relevance",
+        "price_asc",
+        "price_desc"
+      ],
+      "required": false
+    },
+    "category": {
+      "type": "enum",
+      "values": [
+        "shoes",
+        "socks",
+        "bags"
+      ],
+      "required": false
+    },
+    "max_price": {
+      "type": "number",
+      "required": false,
+      "examples": [
+        60
+      ]
+    }
+  },
+  "pre": {
+    "page_types": [
+      "search_results"
+    ]
+  },
+  "steps": [
+    {
+      "op": "select",
+      "target": {
+        "role": "combobox",
+        "name": "Sort by",
+        "alts": [
+          "[data-testid=sort]",
+          "select[name=sort]"
+        ]
+      },
+      "value": "{sort}"
+    },
+    {
+      "op": "select",
+      "target": {
+        "role": "combobox",
+        "name": "Category",
+        "alts": [
+          "[data-testid=category]",
+          "select[name=category]"
+        ]
+      },
+      "value": "{category}"
+    },
+    {
+      "op": "fill",
+      "target": {
+        "role": "spinbutton",
+        "name": "Max price",
+        "alts": [
+          "[data-testid=max-price]",
+          "input[name=max_price]"
+        ]
+      },
+      "value": "{max_price}"
+    },
+    {
+      "op": "click",
+      "target": {
+        "role": "button",
+        "name": "Apply",
+        "alts": [
+          "form.filters button[type=submit]",
+          "form[aria-label=Filters] button"
+        ]
+      }
+    },
+    {
+      "op": "wait",
+      "for": {
+        "page_type": "search_results"
+      }
+    }
+  ],
+  "post": {
+    "page_type": "search_results",
+    "assert": [
+      {
+        "min_count": {
+          "selector": "role=form[name=Filters]",
+          "n": 1
+        }
+      },
+      {
+        "url_matches": "[?&]sort={sort}(&|$)"
+      },
+      {
+        "url_matches": "[?&]category={category}(&|$)"
+      },
+      {
+        "url_matches": "[?&]max_price={max_price}(&|$)"
+      }
+    ]
+  },
+  "final": false,
+  "hosts": [
+    "extension"
+  ],
+  "source": {
+    "kind": "hand_written"
+  },
+  "stats": {
+    "runs": 0,
+    "fails": 0,
+    "steps_total": 0,
+    "agentic_steps": 0,
+    "last_ok": null
+  },
+  "usage_log": []
+}

@@ -503,10 +503,10 @@ Build in order. Each phase ends with green offline tests and a commit.
   example skill and site files validate against the schemas.
 
 ### Phase 1: page helpers, direct driver, executor
-- [ ] Helpers from §4.5 with vitest tests on fixture HTML (jsdom or Playwright)
-- [ ] `DirectCdpDriver` with allowlist enforcement and the helper bundle in an isolated world
-- [ ] `executor.py`, `verify.py`, server-side `guard.py`, `pacing.py`
-- [ ] `static_checks.py` (§10) and `scrub.py`
+- [x] Helpers from §4.5 with vitest tests on fixture HTML (jsdom or Playwright)
+- [x] `DirectCdpDriver` with allowlist enforcement and the helper bundle in an isolated world
+- [x] `executor.py`, `verify.py`, server-side `guard.py`, `pacing.py`
+- [x] `static_checks.py` (§10) and `scrub.py`
 - **Accept:** hand-written skills for the fixture shop (search, filter,
   open_item, add_to_cart, go_to_checkout[final]) pass. Drift fixture: a broken
   primary locator recovers through the alternates. Hover menu works with mouse

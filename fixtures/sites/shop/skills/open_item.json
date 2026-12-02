@@ -1,0 +1,64 @@
+{
+  "id": "open_item",
+  "site": "shop.fixture.test",
+  "version": 1,
+  "status": "active",
+  "kind": "navigate",
+  "description": "Open an item page from the results or the home page by its name.",
+  "params": {
+    "item_name": {
+      "type": "string",
+      "required": true,
+      "examples": [
+        "Trail Runner X"
+      ]
+    }
+  },
+  "pre": {
+    "page_types": [
+      "home",
+      "search_results"
+    ]
+  },
+  "steps": [
+    {
+      "op": "click",
+      "target": {
+        "role": "link",
+        "name": "{item_name}",
+        "alts": [
+          "text={item_name}"
+        ]
+      }
+    },
+    {
+      "op": "wait",
+      "for": {
+        "page_type": "item"
+      }
+    }
+  ],
+  "post": {
+    "page_type": "item",
+    "assert": [
+      {
+        "text_present": "{item_name}"
+      }
+    ]
+  },
+  "final": false,
+  "hosts": [
+    "extension"
+  ],
+  "source": {
+    "kind": "hand_written"
+  },
+  "stats": {
+    "runs": 0,
+    "fails": 0,
+    "steps_total": 0,
+    "agentic_steps": 0,
+    "last_ok": null
+  },
+  "usage_log": []
+}

@@ -1,0 +1,80 @@
+{
+  "id": "open_section",
+  "site": "hover-menu.fixture.test",
+  "version": 1,
+  "status": "active",
+  "kind": "navigate",
+  "description": "Open a section from the main menu (the menu opens on hover).",
+  "params": {
+    "menu": {
+      "type": "enum",
+      "values": [
+        "products",
+        "help"
+      ],
+      "required": true
+    },
+    "section": {
+      "type": "string",
+      "required": true,
+      "examples": [
+        "Lamps"
+      ]
+    }
+  },
+  "pre": {
+    "page_types": [
+      "home"
+    ]
+  },
+  "steps": [
+    {
+      "op": "hover",
+      "target": {
+        "alts": [
+          "[data-testid=menu-{menu}] > span",
+          "text=/^{menu}$/i"
+        ]
+      }
+    },
+    {
+      "op": "click",
+      "target": {
+        "role": "link",
+        "name": "{section}",
+        "alts": [
+          "text={section}"
+        ]
+      }
+    },
+    {
+      "op": "wait",
+      "for": {
+        "page_type": "section"
+      }
+    }
+  ],
+  "post": {
+    "page_type": "section",
+    "assert": [
+      {
+        "text_present": "{section}"
+      }
+    ]
+  },
+  "final": false,
+  "hosts": [
+    "extension"
+  ],
+  "source": {
+    "kind": "hand_written"
+  },
+  "stats": {
+    "runs": 0,
+    "fails": 0,
+    "steps_total": 0,
+    "agentic_steps": 0,
+    "last_ok": null
+  },
+  "usage_log": []
+}

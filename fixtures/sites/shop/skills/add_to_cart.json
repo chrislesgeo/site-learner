@@ -1,0 +1,79 @@
+{
+  "id": "add_to_cart",
+  "site": "shop.fixture.test",
+  "version": 1,
+  "status": "active",
+  "kind": "act",
+  "description": "Add the open item to the cart, optionally with a quantity.",
+  "params": {
+    "quantity": {
+      "type": "integer",
+      "required": false,
+      "examples": [
+        2
+      ]
+    }
+  },
+  "pre": {
+    "page_types": [
+      "item"
+    ]
+  },
+  "steps": [
+    {
+      "op": "fill",
+      "target": {
+        "role": "spinbutton",
+        "name": "Quantity",
+        "alts": [
+          "input[name=qty]",
+          "form[action='/cart/add'] input[type=number]"
+        ]
+      },
+      "value": "{quantity}"
+    },
+    {
+      "op": "click",
+      "target": {
+        "role": "button",
+        "name": "Add to cart",
+        "alts": [
+          "[data-testid=add-to-cart]",
+          "form[action='/cart/add'] button[type=submit]"
+        ]
+      }
+    },
+    {
+      "op": "wait",
+      "for": {
+        "page_type": "cart"
+      }
+    }
+  ],
+  "post": {
+    "page_type": "cart",
+    "assert": [
+      {
+        "min_count": {
+          "selector": "[data-testid=cart-line]",
+          "n": 1
+        }
+      }
+    ]
+  },
+  "final": false,
+  "hosts": [
+    "extension"
+  ],
+  "source": {
+    "kind": "hand_written"
+  },
+  "stats": {
+    "runs": 0,
+    "fails": 0,
+    "steps_total": 0,
+    "agentic_steps": 0,
+    "last_ok": null
+  },
+  "usage_log": []
+}

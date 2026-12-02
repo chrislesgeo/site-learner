@@ -127,6 +127,15 @@ class Settings:
         return self.root / "shared"
 
     @property
+    def relay_allowlist(self) -> Path:
+        return self.shared_dir / "relay-allowlist.json"
+
+    @property
+    def helpers_bundle(self) -> Path:
+        """Page helpers, built by `pnpm -r build` (shared/page-helpers -> extension/dist)."""
+        return self.root / "extension" / "dist" / "page-helpers.js"
+
+    @property
     def sites_dir(self) -> Path:
         return self.root / "sites"
 

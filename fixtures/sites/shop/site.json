@@ -1,0 +1,80 @@
+{
+  "domain": "shop.fixture.test",
+  "automation": {
+    "status": "allowed",
+    "checked": "2026-12-02",
+    "note": "local fixture site served by `brain fixtures serve`; no terms"
+  },
+  "cloud_ok": false,
+  "page_types": {
+    "home": {
+      "url_pattern": "^/$",
+      "landmarks": [
+        "role=searchbox"
+      ]
+    },
+    "search_results": {
+      "url_pattern": "^/search$",
+      "landmarks": [
+        "role=form[name=Filters]"
+      ]
+    },
+    "item": {
+      "url_pattern": "^/p/[^/]+$",
+      "landmarks": [
+        "[data-testid=price]"
+      ]
+    },
+    "cart": {
+      "url_pattern": "^/cart$",
+      "landmarks": [
+        "text=/your cart/i"
+      ]
+    }
+  },
+  "logged_in_marker": [],
+  "hazards": [
+    {
+      "kind": "cookie_banner",
+      "dismiss": {
+        "op": "click",
+        "target": {
+          "role": "button",
+          "name": "Reject all",
+          "alts": [
+            "#reject"
+          ]
+        }
+      }
+    },
+    {
+      "kind": "final_button",
+      "page_type": "cart",
+      "target": {
+        "role": "button",
+        "name": "Place order",
+        "alts": [
+          "[data-testid=checkout]",
+          "form[action='/order'] button"
+        ]
+      }
+    },
+    {
+      "kind": "payment_page",
+      "url_pattern": "^/pay"
+    }
+  ],
+  "challenge_markers": [
+    "text=/verify you are human/i",
+    "iframe[src*=captcha]"
+  ],
+  "politeness": {
+    "min_interval_s": 2.0,
+    "max_pages_per_run": 30
+  },
+  "stats": {
+    "runs": 0,
+    "challenges": 0,
+    "handoffs": 0
+  }
+}

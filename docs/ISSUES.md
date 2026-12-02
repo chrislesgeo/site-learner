@@ -1,13 +1,15 @@
 # Open issues
 
-Status as of 2026-12-02, after the pivot to the user-side extension + brain
-design (SPEC v2) and Phase 0. Old-design issues that no longer apply
-(robots.txt wildcard parsing, Lightpanda routing, the Chromium route guard,
-the 0.3 s click grace, storage-state logins) were dropped with the code they
-were about; they are in git history at `7a0e0f8`.
+Status as of 2026-12-02, after Phase 1 (page helpers, DirectCdpDriver,
+executor). Old-design issues that no longer apply (robots.txt wildcard
+parsing, Lightpanda routing, the Chromium route guard, the 0.3 s click grace,
+storage-state logins) were dropped with the code they were about; they are in
+git history at `7a0e0f8`.
 
 Severity: **High** = breaks a hard rule or blocks real use · **Medium** = will
 bite in a later phase · **Low** = cleanup.
+Items marked **needs a yes** touch the guards, the relay allowlist or a design
+choice SPEC doesn't settle: CLAUDE.md says the human decides.
 
 ---
 
@@ -39,39 +41,68 @@ bite in a later phase · **Low** = cleanup.
 
 ### 3. Single-page apps: "loaded" doesn't mean "rendered"
 - **What:** consumer sites render after `load`. All our fixtures are rendered on
-  the server, so tests won't catch this.
-- **Fix (Phase 1):** executor waits poll `pageState` / `resolve` until the page
-  type's landmarks show up (SPEC §6.2), never fixed sleeps. Add a
-  JavaScript-rendered fixture page.
+  the server (except the shadow box), so tests barely exercise this.
+- **Done in Phase 1:** targets, waits and `verify` poll `resolve` / `pageState`
+  with timeouts; page types need every landmark visible. No fixed sleeps.
+- **Left:** add a JavaScript-rendered fixture page (content after a delay,
+  `pushState` navigation) and test against it.
 
 ### 4. Links that open a new tab
 - **What:** the relay controls only the agent tab (§4.3), and multi-tab tasks
   are out of scope (§15). A `target=_blank` link (common on Indian shopping
-  sites' result pages) would open a tab we can't see.
-- **Fix (Phase 1/2):** record such links with `href` and navigate the agent tab
-  to it (same origin only) instead of clicking. Needs a decision when the
-  executor is built.
+  sites' result pages) opens a tab we can't see; the executor would then time
+  out waiting for the page.
+- **Fix (Phase 2):** for same-origin `target=_blank` links, navigate the agent
+  tab to the `href` instead of clicking. **Needs a yes** (changes how clicks work).
 
-### 5. `select`/`change` can submit forms
-- **What:** some sites submit when a dropdown changes. `setSelect` is the only
-  helper that changes the page and it doesn't go through `Input.*`, so the
-  extension's final-action guard never sees it.
-- **Fix (Phase 1):** `setSelect` refuses when the `<select>` sits in a form
-  with payment or password fields, or with an `onchange` that submits.
-  Needs a guard decision from the human.
+### 5. `Page.lifecycleEvent` can't be switched on through the relay
+- **What:** SPEC §6.2 says navigation waits use `Page.lifecycleEvent`, but
+  Chrome only sends it after `Page.setLifecycleEventsEnabled`, which is not on
+  the allowlist.
+- **Now:** waits use `Page.frameNavigated` + `Page.loadEventFired` + polling
+  `pageState`, which covers the fixtures.
+- **Fix:** either add `Page.setLifecycleEventsEnabled` to the allowlist, or
+  change §6.2 to say what we do now. **Needs a yes** (allowlist / SPEC).
 
-### 6. The final-action guard is English-only and label-based
-- **What:** the §4.6 regex misses Hindi/regional labels and icon-only buttons.
-- **Fix:** keep it strict; add per-site `final_button` hazards (already in
-  `site.json`) and flag unlabelled submit buttons in forms with payment or
-  address fields. Changes to the guard need the human's yes.
+### 6. Payment fields: the extension refuses only passwords
+- **What:** hard rule 5 says never type card or bank numbers. The relay check
+  `not_password_field` (§4.4) only covers passwords. The brain's executor also
+  refuses payment fields, but a compromised brain could skip that.
+- **Fix:** widen the relay check to payment fields as well, using the helpers'
+  payment-field test (next item). **Needs a yes** (allowlist check).
 
-### 7. `AnthropicClient` has never run against the real API
+### 7. What counts as a payment field
+- **What:** the guard treats "a submit in a form with payment fields" as final
+  (§4.6), and `setSelect` refuses in such forms. SPEC doesn't define a payment
+  field. Phase 1 uses: `autocomplete` starting `cc-`, or a `name`/`id`
+  matching card, cvc/cvv/csc, iban, ifsc, account number, routing, expiry,
+  security code, or upi.
+- **Why it matters:** it only makes the guard stricter, but the guard changes
+  only with the human's yes, and the list will need Indian bank/UPI forms.
+- **Fix:** confirm the list. **Needs a yes.**
+
+### 8. Final skills: what `post` describes
+- **What:** SPEC says a final skill is "validated up to `final_target`, never
+  past". Phase 1 reads `post` as the page *before* the final action (the cart
+  with its line items) and checks it before stopping at the target. After an
+  approved click in run mode, the executor waits for the page to change and
+  reports `ok`; nothing checks the page after the order.
+- **Fix:** confirm this reading, or add an optional `after_final` check for
+  run mode. **Needs a yes** (design choice not in SPEC).
+
+### 9. A JS dialog blocks `Input.*` commands
+- **What:** while `confirm()` is open, Chrome doesn't answer the
+  `Input.dispatchMouseEvent` that opened it. DirectCdpDriver races each input
+  command against `Page.javascriptDialogOpening` and pauses the run.
+- **Fix (Phase 2):** the extension relay needs the same race, or a delete
+  button would hang the run instead of handing the dialog to the user.
+
+### 10. `AnthropicClient` has never run against the real API
 - **What:** tests use `FakeClient` only. The builder role sends
   `fallbacks: "default"` with a beta header that hasn't been tested.
 - **Fix:** one live smoke call when Phase 3 first needs the model.
 
-### 8. robots.txt is not checked in the new design
+### 11. robots.txt is not checked in the new design
 - **What:** SPEC v2 doesn't mention robots.txt for runs in the user's browser
   (the user is browsing their own account at human pace, not crawling). The
   old checker was dropped.
@@ -82,16 +113,46 @@ bite in a later phase · **Low** = cleanup.
 
 ## Low
 
-9. **Haiku 5.5 cache prices are assumed** in `config/models.yaml` (writes at
-   1.25×, reads at 0.1× the input price). Confirm against the pricing page.
-10. **Line endings:** git warns about CRLF→LF on Windows. Add a
+12. **The guard regex is English-only and label-based** (was #6). Keep it strict;
+    per-site `final_button` hazards already catch renamed buttons (the drift
+    test's "Complete purchase" is caught only by the hazard's CSS alternate).
+    Flagging unlabelled submit buttons in payment/address forms is a guard
+    change and **needs a yes**.
+13. **Scrolling uses the mouse wheel** at the viewport centre.
+    `DOM.scrollIntoViewIfNeeded` needs a node id, which helpers in an isolated
+    world can't hand out. Fine for page scroll; elements inside their own scroll
+    containers may not come into view. Revisit with real sites.
+14. **Waits after a same-page action:** after a click/Enter on a page whose
+    type doesn't change (filters on a results page), a `wait` also waits for a
+    navigation or URL change, until half its timeout. A heuristic. Skills
+    should assert on the URL or content (as `filter_results` does).
+15. **Off-origin links:** the executor refuses to click a link whose `href`
+    leaves the granted origins (status `off_origin`, the browser never leaves).
+    This is stricter than §4.6, which pauses after navigating elsewhere. The
+    driver does that pause too.
+16. **Haiku 5.5 cache prices are assumed** in `config/models.yaml` (writes at
+    1.25×, reads at 0.1× the input price). Confirm against the pricing page.
+17. **Line endings:** git warns about CRLF→LF on Windows. Add a
     `.gitattributes` with `* text=auto eol=lf`.
-11. **Fixture `site.json` files** don't exist yet. Fixture servers use random
-    ports in tests, so the `domain` for a fixture site needs a convention
-    (Phase 1, when the executor first reads `site.json`).
-12. **Recordings retention** isn't set: `config/retention.yaml` covers raw runs
+18. **Recordings retention** isn't set: `config/retention.yaml` covers raw runs
     (SPEC says 7 days); recordings are builders' data and their retention isn't
     specified.
-13. **toscrape.com sandboxes** were the old live-test sites. Under the new
+19. **toscrape.com sandboxes** were the old live-test sites. Under the new
     design they'd be `automation: allowed`, `cloud_ok: true` candidates for
     Phase 4 live checks. Not set up yet.
+20. **Playwright dialogs:** DirectCdpDriver registers a no-op `dialog` listener
+    so Playwright doesn't auto-dismiss dialogs (tests answer them as the user).
+    Only matters for the test driver.
+
+---
+
+## Resolved in Phase 1
+
+- **`setSelect` could submit forms past the guard** (was #5): `setSelect` now
+  refuses in forms with payment or password fields (approved 2026-12-02).
+- **Fixture `site.json` domains** (was #11): `<name>.fixture.test` (underscores
+  become dashes); tests map the domain to the local server's URL. Fixture
+  skills live in `fixtures/sites/<name>/skills/`; `sites/<domain>/` is for real
+  sites only.
+- **Trace privacy:** trace URLs keep the path and query keys and mask the
+  values (`/search?q=*`), so a trace holds no parameter values (§7.4).

@@ -1,5 +1,5 @@
 # Human pace (CLAUDE.md hard rule 7). A site's site.json `politeness` block
-# overrides single fields (fixture sites use min_interval_s: 0).
+# overrides single fields. Fixture sites keep 2 s too; tests run pacing on a fake clock.
 defaults:
   min_interval_s: 2.0         # at least 2 s between navigations
   max_pages_per_run: 30

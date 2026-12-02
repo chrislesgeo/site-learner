@@ -1,0 +1,74 @@
+{
+  "id": "go_to_checkout",
+  "site": "shop.fixture.test",
+  "version": 1,
+  "status": "active",
+  "kind": "act",
+  "description": "Open the cart and stop at Place order (needs the user's approval).",
+  "params": {},
+  "pre": {
+    "page_types": [
+      "home",
+      "search_results",
+      "item",
+      "cart"
+    ]
+  },
+  "steps": [
+    {
+      "op": "goto",
+      "url": "/cart"
+    },
+    {
+      "op": "wait",
+      "for": {
+        "page_type": "cart"
+      }
+    },
+    {
+      "op": "click",
+      "target": {
+        "role": "button",
+        "name": "Place order",
+        "alts": [
+          "[data-testid=checkout]",
+          "form[action='/order'] button"
+        ]
+      }
+    }
+  ],
+  "post": {
+    "page_type": "cart",
+    "assert": [
+      {
+        "min_count": {
+          "selector": "[data-testid=cart-line]",
+          "n": 1
+        }
+      }
+    ]
+  },
+  "final": true,
+  "final_target": {
+    "role": "button",
+    "name": "Place order",
+    "alts": [
+      "[data-testid=checkout]",
+      "form[action='/order'] button"
+    ]
+  },
+  "hosts": [
+    "extension"
+  ],
+  "source": {
+    "kind": "hand_written"
+  },
+  "stats": {
+    "runs": 0,
+    "fails": 0,
+    "steps_total": 0,
+    "agentic_steps": 0,
+    "last_ok": null
+  },
+  "usage_log": []
+}
