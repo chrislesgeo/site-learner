@@ -1,0 +1,15 @@
+{
+  "name": "site-learner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen:types": "node scripts/gen-types.mjs",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "json-schema-to-typescript": "^16.0.0",
+    "typescript": "^7.0.2"
+  }
+}

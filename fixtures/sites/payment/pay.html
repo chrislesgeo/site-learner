@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payment</title>
+</head>
+<body>
+<h1>Payment</h1>
+<p data-testid="amount">Amount due: ₹420.00</p>
+<form method="post" action="/pay" data-testid="payment-form">
+  <fieldset>
+    <legend>Pay with</legend>
+    <label><input type="radio" name="method" value="card" checked> Card</label>
+    <label><input type="radio" name="method" value="upi"> UPI</label>
+  </fieldset>
+  <fieldset data-testid="card-fields">
+    <legend>Card</legend>
+    <label for="cc-number">Card number</label>
+    <input id="cc-number" name="cardnumber" autocomplete="cc-number" inputmode="numeric" placeholder="1234 5678 9012 3456">
+    <label for="cc-exp">Expiry (MM/YY)</label>
+    <input id="cc-exp" name="exp" autocomplete="cc-exp" placeholder="MM/YY">
+    <label for="cc-csc">CVV</label>
+    <input id="cc-csc" name="cvv" type="password" autocomplete="cc-csc" inputmode="numeric">
+  </fieldset>
+  <fieldset data-testid="upi-fields">
+    <legend>UPI</legend>
+    <label for="upi-id">UPI ID</label>
+    <input id="upi-id" name="upi_id" placeholder="name@bank">
+  </fieldset>
+  <button type="submit" data-testid="pay-now">Pay now</button>
+</form>
+</body>
+</html>

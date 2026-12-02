@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shadow Lamps</title>
+</head>
+<body>
+<h1>Shadow Lamps</h1>
+<p>The search box below lives inside an open shadow root.</p>
+<site-search data-testid="site-search"></site-search>
+<script>
+  // Open shadow root built at runtime, so the box is not in the light DOM.
+  customElements.define('site-search', class extends HTMLElement {
+    connectedCallback() {
+      const root = this.attachShadow({ mode: 'open' });
+      root.innerHTML =
+        '<form action="/search" method="get" role="search">' +
+        '<label for="q">Search lamps</label> ' +
+        '<input id="q" type="search" name="q" data-testid="shadow-search">' +
+        '<button type="submit">Go</button>' +
+        '</form>';
+    }
+  });
+</script>
+</body>
+</html>

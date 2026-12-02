@@ -1,109 +1,158 @@
 # site-learner
 
-A utility that explores allowlisted websites and turns what it learns into
-**skills**: small, validated, parameterised routines (one per site function,
-like `search`, `filter`, `open_item`, `add_to_cart`). A cheap runtime agent later
-calls these skills instead of reading raw pages.
+An agent that does tasks on consumer websites **inside the user's own Chrome**,
+using **skills**: small, validated, parameterised routines (one per site
+function, like `search`, `filter`, `open_item`, `add_to_cart`). Skills are
+learned mainly from demonstrations recorded in a real browser, then repaired
+from real use.
 
-Full design, data formats and phase plan: **docs/SPEC.md**. Read it before
-starting a new phase. Tick off acceptance criteria there as you finish them.
+Two parts:
+- **extension/**: a small Manifest V3 Chrome extension. It is a *locked-down
+  relay*: it opens an agent tab, forwards an allowlisted set of Chrome DevTools
+  Protocol (CDP) commands through `chrome.debugger`, runs bundled page helpers,
+  enforces safety guards locally, records demonstrations, and shows a side panel.
+- **brain/**: a Python server. It holds the skill library, runs skills (the
+  executor lives here, not in the extension), plans tasks with the model, and
+  learns and repairs skills.
+
+Why this split: sites block datacenter browsers, so the browser has to be the
+user's. Chrome Web Store rules forbid an extension that interprets commands
+fetched from a server; remote logic is allowed only through the Debugger API.
+So all sequencing lives on the brain and the extension exposes fixed primitives.
+
+Full design, protocol, data formats and phase plan: **docs/SPEC.md**. Read it
+before starting a phase. Tick off acceptance criteria there as you finish them.
 
 ## Commands
 
 ```bash
-uv sync                                    # install
-uv run playwright install chromium         # fallback browser
-uv run pytest -m "not live"                # offline tests (default; must stay green)
-uv run pytest -m live -k <site>            # live tests: only when the human asks
-uv run site-learner explore <domain> --budget 40
-uv run site-learner validate <domain>
-uv run site-learner report <domain>
+# brain (Python): run from brain/
+uv sync
+uv run playwright install chromium            # bundled Chromium for tests
+uv run pytest -m "not live"                   # offline tests: must stay green
+uv run pytest -m live -k <site>               # live tests: only when the human asks
+uv run brain serve --dev                      # ws hub on :8787
+uv run brain fixtures serve                   # fixture sites on :8700
+uv run brain build-skill <recording_id>       # recording -> candidate skill
+uv run brain validate <domain>                # validation jobs for a site
+uv run brain report <domain>
+
+# extension + page helpers (TypeScript, pnpm workspace): run from repo root
+pnpm install
+pnpm -r build                                 # helpers -> extension/dist
+pnpm -r test                                  # vitest unit tests
+pnpm -C extension e2e                         # Playwright: real extension + fixtures + brain
 ```
 
-Lightpanda runs as a separate process:
-`LIGHTPANDA_DISABLE_TELEMETRY=true ./lightpanda serve --host 127.0.0.1 --port 9222`
+Dev install: chrome://extensions → Developer mode → Load unpacked → `extension/dist`.
 
 ## Hard rules (enforce in code, not only in prompts)
 
-1. **Never complete an irreversible action while learning.** The executor has a
-   `final` guard: in `explore` and `validate` modes it refuses any click/press
-   that could submit, pay, book, send, delete, post or confirm, and records
-   `stopped_at_final` instead. Skills that end in such an action are validated up
-   to the final button, never past it.
-2. **Allowlist only.** Exploration runs only on domains listed in
-   `config/allowlist.yaml`. Check robots.txt before crawling and skip disallowed paths.
-3. **Be polite.** Per-domain rate limit (default 1 navigation per 2 s) and a page
-   budget per run. Back off on 429/503. Stop immediately on a block page.
-4. **Test accounts only.** Never use a real person's logged-in session for
-   exploration. Logins come from `state/<domain>.json` (Playwright storage
-   state, gitignored), created by `site-learner login <domain>` with a human
-   logging in by hand.
-5. **No personal data in skills, traces or notes that get committed.** Every
-   user value becomes a parameter. The scrubber checks outputs against
-   `accounts/<domain>.json` (gitignored) and generic PII patterns. Fail the
-   build if anything leaks.
-6. **Never store credentials** in skills, traces, logs or prompts.
-7. **No CAPTCHA solving or bot-detection workarounds.** On a CAPTCHA,
-   challenge page or block, stop and report. Don't spoof user agents or
-   fingerprints.
-8. **Respect site terms.** If a domain's terms forbid automated access, it
-   doesn't go on the allowlist.
+1. **Never complete an irreversible action while learning or validating.** Two
+   guards: the brain's executor guard, and the extension's own guard. Record
+   `stopped_at_final` instead.
+2. **Irreversible actions in real runs need a local approval click** in the side
+   panel. The extension guard blocks the click otherwise, *even if the brain says
+   it is approved*. A compromised server must not be able to buy, send, book,
+   post or delete.
+3. **The relay forwards only methods in `shared/relay-allowlist.json`.** Never add
+   `Runtime.*`, `Network.*`, `Storage.*`, `Fetch.*`, `Emulation.*`, `Debugger.*`,
+   `Browser.*`, screenshots or file uploads without a human-approved change to
+   SPEC.md. The brain never sends JavaScript; page helpers are bundled and
+   called by name.
+4. **The extension acts only in tabs it opened** (the "Agent" tab group), only on
+   origins the user granted, one run at a time. It attaches the debugger at run
+   start and detaches at run end. Never use `--silent-debugger-extension-api`;
+   the "started debugging this browser" banner stays visible.
+5. **Never type passwords, OTPs, card or bank numbers.** Login, payment pages and
+   challenges pause the run and hand the tab to the user. The extension refuses
+   `Input.insertText` into password fields.
+6. **No CAPTCHA solving, no stealth.** No fingerprint or user-agent changes (the
+   `Emulation` domain is blocked), no fake mouse paths or typing jitter meant to
+   look human, no proxies. On a challenge page: pause, hand to user, count it.
+7. **Human pace.** One agent tab per browser, ≥2 s between navigations, back off
+   on 429/503, small page budgets. No background crawling of protected sites.
+8. **Respect site terms.** `sites/<domain>/site.json` records `automation:
+   allowed | unclear | forbidden` from a terms check. Forbidden sites are never
+   supported. `cloud_ok: true` only if terms allow it and there is no bot protection.
+9. **Privacy.** No personal data in skills, recordings, notes or anything shared.
+   Scrub on the brain and fail the build on a leak. User traces feed learning
+   only with opt-in (default off). Raw run data has a retention limit
+   (`config/retention.yaml`). Recordings never contain secret values.
+10. **No secrets** in skills, recordings, logs or prompts. Secrets only in `.env`.
+11. **MV3 code rules.** No remotely hosted code, no `eval`/`new Function`, no
+    interpreter for server-sent commands inside the extension. All extension
+    logic is bundled and readable.
 
 ## Design rules for skills (from WALT, SkillWeaver, Tool Illusion)
 
 - **One skill = one function the site already offers.** No end-to-end,
-  task-specific skills (no `order_biryani`). Keep loops and conditionals out
-  of skills; the runtime agent keeps the reasoning.
-- **Skills are declarative JSON** run by our interpreter (`skills/executor.py`),
-  not generated Python. They're easier to check, diff and sandbox.
-- **Every target has 2 or more locators**, in preference order: role+name, test
-  id, label/text, CSS. Record them at demonstration time.
-- **Prefer URLs to clicks.** If the site exposes query parameters, add a
-  `fast_path` URL template (WALT's "URL promotion").
-- **Verification checks the outcome, not "didn't throw".** A run passes only if
-  the post-conditions (page type fingerprint + assertions) hold, checked by
-  `skills/verify.py` independently of the executor.
-- **Builder stronger than runner.** Learning uses the builder model (Sonnet or
-  Opus); the runtime and test executor use Haiku. Never synthesise skills with a
-  model weaker than the one that will use them.
-- **Small menus.** Target 8–20 skills per site. Coverage matters more than count.
-- **Track per skill:** FailRate, StepCount, AgenticRatio (share of steps needing
-  the model). Track per site: coverage on the eval task set and discovery cost.
-- **Keep a usage log** inside each skill (date, outcome, what broke, how it was fixed).
-- Also write `sites/<domain>/notes.md`, a plain-language site guide, for
-  stronger runtime models.
+  task-specific skills (no `order_biryani`). The runtime agent keeps the reasoning.
+- **Skills are declarative JSON** run by the brain's executor
+  (`brain/src/brain/exec/executor.py`), never code sent to the extension.
+- **Every target has ≥2 locators**, in preference order: role+name, test id,
+  label/text, CSS. The recorder captures all of them at action time.
+- **Prefer URLs to clicks.** Add a `fast_path` URL template when the site
+  encodes inputs in the URL (WALT's URL promotion).
+- **Verification checks the outcome**, not "didn't throw": page type + assertions,
+  checked by `exec/verify.py` independently of the executor.
+- **Demonstrations first.** Human-demonstrated skills beat auto-discovered ones;
+  automatic exploration only on fixtures and `cloud_ok` sites.
+- **Builder stronger than runner.** Sonnet/Opus build skills; Haiku runs them.
+- **Small menus**: 8–20 skills per site. Coverage over count.
+- **Track** FailRate, StepCount, AgenticRatio per skill; coverage, ChallengeRate
+  and handoffs per run per site. Keep a `usage_log` in each skill and a
+  plain-language `sites/<domain>/notes.md`.
 
-## Browser layer gotchas
+## Extension gotchas
 
-- Lightpanda first, Playwright's Chromium as fallback; the router stores the
-  per-site choice in `profile.json`.
-- Lightpanda has no layout: no hover menus, no clicks on covered elements, no
-  dialogs, no screenshots. Escalate to Chromium for those.
-- Lightpanda's user agent can't be changed, so bot-protected sites go to
-  Chromium, or get rejected.
-- Lightpanda holds one context with one page per CDP connection; open one
-  connection per concurrent page. New contexts start empty, so load cookies
-  with `context.add_cookies()` from the storage state.
-- If `connect_over_cdp("http://127.0.0.1:9222")` fails, try the `ws://` URL.
+- The MV3 service worker dies after 30 s of inactivity. Since Chrome 116, WebSocket
+  traffic keeps it alive: ping every 20 s, set `"minimum_chrome_version": "116"`.
+  Keep run state in `chrome.storage.session`, not module globals. Reconnect with
+  backoff; the brain must survive a reconnect mid-run (resume or abort cleanly).
+- Browsers can't set headers on a WebSocket: authenticate with the first message.
+- Clicking Cancel on the debugger banner detaches with `canceled_by_user`; opening
+  DevTools on the tab detaches too. Treat both as the kill switch. Enterprise
+  policies can block `chrome.debugger.attach`; surface that error to the user.
+- Page helpers run in an isolated world. They pierce open shadow roots. Cross-origin
+  iframes are out of scope for v1.
+- Host access is per site: `optional_host_permissions`, requested with
+  `chrome.permissions.request` from a click in the side panel.
+- `Input.insertText` sends no per-key events. If a field needs them
+  (autocomplete), fall back to `Input.dispatchKeyEvent` per character at a fixed
+  rate. That's for compatibility, not to look human.
+- Every relay call is a round trip to the brain. Batch reads, prefer the compact
+  helper snapshot over the full accessibility tree, and host the brain near the
+  users (an Indian region).
+- Playwright e2e: branded Chrome no longer accepts `--load-extension`. Use the
+  bundled Chromium (`channel: "chromium"`) with `launchPersistentContext`,
+  `--disable-extensions-except` and `--load-extension`; that channel also allows
+  headless. Read the extension id from the service worker URL.
 
 ## Code conventions
 
-- Python 3.12, `asyncio`, type hints everywhere, `pydantic` models for all JSON
-  formats (skills, profiles, traces), and small modules.
-- Unit tests never touch the internet. They run against the local fixture sites
-  in `fixtures/sites/` served by a pytest fixture. Live tests carry
-  `@pytest.mark.live` and are skipped by default.
-- All model calls go through `llm/client.py`, which records tokens and cost per
-  model and per phase. Model ids live in `config/models.yaml`.
-- Secrets only in `.env` (gitignored). Don't export `ANTHROPIC_API_KEY` in the
-  shell: Claude Code would then bill itself to the API instead of the subscription.
+- **brain**: Python 3.12, `asyncio`, FastAPI + websockets, type hints,
+  `pydantic` models validated against the JSON Schemas in `shared/`. Small modules.
+- **extension + page helpers**: TypeScript (strict), Vite build, vitest. No
+  runtime dependencies beyond what is bundled. Protocol types are generated from
+  `shared/protocol.schema.json`; don't hand-edit them.
+- `shared/` is the contract between both sides: relay allowlist, protocol
+  schema, skill schema, page helpers. Change it only with a matching test on both sides.
+- Offline tests never touch the internet: fixture sites in `fixtures/sites/`.
+  Live tests carry `@pytest.mark.live` and are skipped by default.
+- All model calls go through `brain/src/brain/llm/client.py` (token + $ meter).
+  Model ids and prices live in `config/models.yaml`.
+- Don't export `ANTHROPIC_API_KEY` in the shell: Claude Code would then bill
+  itself to the API instead of the subscription. Put it in `.env`.
 
 ## How to work
 
 1. For each phase in docs/SPEC.md: propose a short plan, wait for a yes, then build.
-2. Write the fixture site and tests first, then the code.
-3. Keep `pytest -m "not live"` green. Commit at the end of each phase with a
-   clear message.
-4. Ask before running anything against a real website. Live runs are the
-   human's call.
-5. When a design choice isn't covered here or in SPEC.md, ask. Don't guess.
+2. Write fixtures and tests first, then code.
+3. Keep `uv run pytest -m "not live"` and `pnpm -r test` green. Commit at the
+   end of each phase with a clear message.
+4. Ask before running anything against a real website, and before loading the
+   extension into a real profile. Live runs are the human's call.
+5. Any change to the relay allowlist, guards or permissions needs the human's
+   explicit yes.
+6. When a design choice isn't covered here or in SPEC.md, ask. Don't guess.

@@ -1,0 +1,3 @@
+packages:
+  - shared/page-helpers
+  - extension

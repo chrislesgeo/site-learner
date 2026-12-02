@@ -1,0 +1,15 @@
+{
+  "recording_id": "rec_01JD8Z4QX2",
+  "site": "example-shop.test",
+  "name": "search_products",
+  "goal": "search the catalogue",
+  "events": [
+    {"t": 0,    "type": "navigate", "url": "/", "page_type": "home"},
+    {"t": 2100, "type": "input", "target": {"role": "searchbox", "name": "Search", "testid": "search", "label": null, "text": null, "css": "input[name=q]"},
+     "value": "running shoes", "value_kind": "param:query"},
+    {"t": 2600, "type": "key", "key": "Enter"},
+    {"t": 3900, "type": "navigate", "url": "/search?q=running+shoes", "page_type": "search_results"}
+  ],
+  "snapshots": [{"t": 0, "url": "/", "refs": "…"}],
+  "final_target": null
+}

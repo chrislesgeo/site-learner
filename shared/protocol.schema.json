@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://site-learner.local/shared/protocol.schema.json",
+  "title": "Message",
+  "description": "brain <-> extension WebSocket messages (SPEC §5). Every message has a `type`. Brain requests carry an integer `id`; replies echo it.",
+  "oneOf": [
+    {"$ref": "#/$defs/ExtensionMessage"},
+    {"$ref": "#/$defs/BrainMessage"}
+  ],
+  "$defs": {
+    "RequestId": {"type": "integer", "minimum": 0},
+    "RunId": {"type": "string", "minLength": 1},
+    "Origin": {"type": "string", "pattern": "^https?://[^/]+$"},
+    "Fingerprint": {
+      "description": "What an approval is bound to. The extension reads these from the page itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "path", "role", "name"],
+      "properties": {
+        "origin": {"$ref": "#/$defs/Origin"},
+        "path": {"type": "string"},
+        "role": {"type": "string"},
+        "name": {"type": "string"}
+      }
+    },
+    "ErrorValue": {
+      "description": "Short machine-readable code, e.g. not_allowed, password_field, final_blocked, off_origin, not_agent_tab.",
+      "type": "string",
+      "minLength": 1
+    },
+
+    "ExtensionMessage": {
+      "oneOf": [
+        {"$ref": "#/$defs/Auth"},
+        {"$ref": "#/$defs/Hello"},
+        {"$ref": "#/$defs/Ping"},
+        {"$ref": "#/$defs/CdpResult"},
+        {"$ref": "#/$defs/CdpEvent"},
+        {"$ref": "#/$defs/HelperResult"},
+        {"$ref": "#/$defs/UserTask"},
+        {"$ref": "#/$defs/Approval"},
+        {"$ref": "#/$defs/HandoffDone"},
+        {"$ref": "#/$defs/RunPaused"},
+        {"$ref": "#/$defs/RecordingUpload"},
+        {"$ref": "#/$defs/JobAccept"}
+      ]
+    },
+    "Auth": {
+      "type": "object", "additionalProperties": false, "required": ["type", "token"],
+      "properties": {"type": {"const": "auth"}, "token": {"type": "string", "minLength": 1}}
+    },
+    "Hello": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "device_id", "ext_version", "chrome_version", "granted_origins", "consent", "role"],
+      "properties": {
+        "type": {"const": "hello"},
+        "device_id": {"type": "string", "minLength": 1},
+        "ext_version": {"type": "string"},
+        "chrome_version": {"type": "string"},
+        "granted_origins": {"type": "array", "items": {"$ref": "#/$defs/Origin"}},
+        "consent": {
+          "type": "object", "additionalProperties": false, "required": ["share_traces"],
+          "properties": {"share_traces": {"type": "boolean"}}
+        },
+        "role": {"enum": ["user", "builder"]}
+      }
+    },
+    "Ping": {
+      "type": "object", "additionalProperties": false, "required": ["type"],
+      "properties": {"type": {"const": "ping"}}
+    },
+    "CdpResult": {
+      "type": "object", "additionalProperties": false, "required": ["type", "id"],
+      "properties": {
+        "type": {"const": "cdp_result"},
+        "id": {"$ref": "#/$defs/RequestId"},
+        "result": {"type": "object"},
+        "error": {"$ref": "#/$defs/ErrorValue"}
+      },
+      "oneOf": [{"required": ["result"]}, {"required": ["error"]}]
+    },
+    "CdpEvent": {
+      "type": "object", "additionalProperties": false, "required": ["type", "run_id", "method", "params"],
+      "properties": {
+        "type": {"const": "cdp_event"},
+        "run_id": {"$ref": "#/$defs/RunId"},
+        "method": {"type": "string"},
+        "params": {"type": "object"}
+      }
+    },
+    "HelperResult": {
+      "type": "object", "additionalProperties": false, "required": ["type", "id"],
+      "properties": {
+        "type": {"const": "helper_result"},
+        "id": {"$ref": "#/$defs/RequestId"},
+        "result": {},
+        "error": {"$ref": "#/$defs/ErrorValue"}
+      },
+      "oneOf": [{"required": ["result"]}, {"required": ["error"]}]
+    },
+    "UserTask": {
+      "type": "object", "additionalProperties": false, "required": ["type", "text"],
+      "properties": {
+        "type": {"const": "user_task"},
+        "text": {"type": "string", "minLength": 1},
+        "active_origin": {"$ref": "#/$defs/Origin"}
+      }
+    },
+    "Approval": {
+      "type": "object", "additionalProperties": false, "required": ["type", "run_id", "fingerprint", "decision"],
+      "properties": {
+        "type": {"const": "approval"},
+        "run_id": {"$ref": "#/$defs/RunId"},
+        "fingerprint": {"$ref": "#/$defs/Fingerprint"},
+        "decision": {"enum": ["approve", "deny"]}
+      }
+    },
+    "HandoffDone": {
+      "type": "object", "additionalProperties": false, "required": ["type", "run_id", "kind"],
+      "properties": {
+        "type": {"const": "handoff_done"},
+        "run_id": {"$ref": "#/$defs/RunId"},
+        "kind": {"$ref": "#/$defs/HandoffKind"}
+      }
+    },
+    "RunPaused": {
+      "type": "object", "additionalProperties": false, "required": ["type", "run_id", "reason"],
+      "properties": {
+        "type": {"const": "run_paused"},
+        "run_id": {"$ref": "#/$defs/RunId"},
+        "reason": {"enum": ["user_stop", "banner_cancel", "tab_closed", "devtools_opened", "off_origin", "final_blocked"]}
+      }
+    },
+    "RecordingUpload": {
+      "type": "object", "additionalProperties": false, "required": ["type", "recording"],
+      "properties": {
+        "type": {"const": "recording"},
+        "recording": {"type": "object", "description": "A Recording (skill.schema.json#/$defs/Recording); validated by the brain on receipt."}
+      }
+    },
+    "JobAccept": {
+      "type": "object", "additionalProperties": false, "required": ["type", "job_ids"],
+      "properties": {
+        "type": {"const": "job_accept"},
+        "job_ids": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    },
+
+    "BrainMessage": {
+      "oneOf": [
+        {"$ref": "#/$defs/RunStart"},
+        {"$ref": "#/$defs/Cdp"},
+        {"$ref": "#/$defs/Helper"},
+        {"$ref": "#/$defs/Step"},
+        {"$ref": "#/$defs/RequestApproval"},
+        {"$ref": "#/$defs/Handoff"},
+        {"$ref": "#/$defs/RunEnd"},
+        {"$ref": "#/$defs/JobOffer"}
+      ]
+    },
+    "RunStart": {
+      "type": "object", "additionalProperties": false, "required": ["type", "run_id", "origin", "mode", "site_status", "title"],
+      "properties": {
+        "type": {"const": "run_start"},
+        "run_id": {"$ref": "#/$defs/RunId"},
+        "origin": {"$ref": "#/$defs/Origin"},
+        "mode": {"enum": ["run", "validate"]},
+        "site_status": {"enum": ["allowed", "unclear", "forbidden"]},
+        "title": {"type": "string"}
+      }
+    },
+    "Cdp": {
+      "type": "object", "additionalProperties": false, "required": ["type", "id", "run_id", "method", "params"],
+      "properties": {
+        "type": {"const": "cdp"},
+        "id": {"$ref": "#/$defs/RequestId"},
+        "run_id": {"$ref": "#/$defs/RunId"},
+        "method": {"type": "string", "pattern": "^[A-Z][A-Za-z]*\\.[a-zA-Z]+$"},
+        "params": {"type": "object"}
+      }
+    },
+    "Helper": {
+      "type": "object", "additionalProperties": false, "required": ["type", "id", "run_id", "name", "args"],
+      "properties": {
+        "type": {"const": "helper"},
+        "id": {"$ref": "#/$defs/RequestId"},
+        "run_id": {"$ref": "#/$defs/RunId"},
+        "name": {"enum": ["snapshot", "resolve", "hitTest", "focusInfo", "read", "setSelect", "pageState"]},
+        "args": {"type": "object"}
+      }
+    },
+    "Step": {
+      "type": "object", "additionalProperties": false, "required": ["type", "run_id", "text"],
+      "properties": {
+        "type": {"const": "step"},
+        "run_id": {"$ref": "#/$defs/RunId"},
+        "text": {"type": "string"}
+      }
+    },
+    "RequestApproval": {
+      "type": "object", "additionalProperties": false, "required": ["type", "run_id", "fingerprint", "summary"],
+      "properties": {
+        "type": {"const": "request_approval"},
+        "run_id": {"$ref": "#/$defs/RunId"},
+        "fingerprint": {"$ref": "#/$defs/Fingerprint"},
+        "summary": {"type": "string"}
+      }
+    },
+    "HandoffKind": {"enum": ["login", "challenge", "payment", "dialog", "unexpected"]},
+    "Handoff": {
+      "type": "object", "additionalProperties": false, "required": ["type", "run_id", "kind", "text"],
+      "properties": {
+        "type": {"const": "handoff"},
+        "run_id": {"$ref": "#/$defs/RunId"},
+        "kind": {"$ref": "#/$defs/HandoffKind"},
+        "text": {"type": "string"}
+      }
+    },
+    "RunEnd": {
+      "type": "object", "additionalProperties": false, "required": ["type", "run_id", "status", "summary"],
+      "properties": {
+        "type": {"const": "run_end"},
+        "run_id": {"$ref": "#/$defs/RunId"},
+        "status": {"enum": ["ok", "failed", "aborted", "stopped_at_final"]},
+        "summary": {"type": "string"}
+      }
+    },
+    "JobOffer": {
+      "type": "object", "additionalProperties": false, "required": ["type", "jobs"],
+      "properties": {
+        "type": {"const": "job_offer"},
+        "jobs": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["job_id", "site", "skill", "inputs", "estimated_pages"],
+            "properties": {
+              "job_id": {"type": "string", "minLength": 1},
+              "site": {"type": "string"},
+              "skill": {"type": "string"},
+              "inputs": {"type": "integer", "minimum": 1},
+              "estimated_pages": {"type": "integer", "minimum": 0}
+            }
+          }
+        }
+      }
+    }
+  }
+}

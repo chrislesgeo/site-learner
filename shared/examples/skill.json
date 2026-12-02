@@ -1,0 +1,25 @@
+{
+  "id": "search_products",
+  "site": "example-shop.test",
+  "version": 3,
+  "status": "active",
+  "kind": "discover",
+  "description": "Search the catalogue and land on the results page.",
+  "params": {
+    "query": {"type": "string", "required": true, "examples": ["running shoes"]},
+    "sort":  {"type": "enum", "values": ["relevance", "price_asc", "price_desc"], "required": false}
+  },
+  "pre":  {"page_types": ["home", "search_results", "item"], "logged_in": false},
+  "fast_path": {"goto": "/search?q={query}&sort={sort}"},
+  "steps": [
+    {"op": "fill", "target": {"role": "searchbox", "name": "Search", "alts": ["[data-testid=search]", "input[name=q]"]}, "value": "{query}"},
+    {"op": "press", "key": "Enter"},
+    {"op": "wait", "for": {"page_type": "search_results"}}
+  ],
+  "post": {"page_type": "search_results", "assert": [{"min_count": {"selector": "[data-testid=result]", "n": 1}}]},
+  "final": false,
+  "hosts": ["extension"],
+  "source": {"kind": "demonstration", "recording_id": "rec_01JD8Z4QX2"},
+  "stats": {"runs": 0, "fails": 0, "steps_total": 0, "agentic_steps": 0, "last_ok": null},
+  "usage_log": []
+}

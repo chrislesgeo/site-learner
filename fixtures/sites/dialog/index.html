@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Saved addresses</title>
+</head>
+<body>
+<h1>Saved addresses</h1>
+<ul>
+  <li data-testid="address">Home
+    <form method="post" action="/delete" onsubmit="return confirm('Delete this address?')">
+      <input type="hidden" name="id" value="home">
+      <button type="submit" data-testid="delete-home">Delete</button>
+    </form>
+  </li>
+  <li data-testid="address">Office
+    <form method="post" action="/delete" onsubmit="return confirm('Delete this address?')">
+      <input type="hidden" name="id" value="office">
+      <button type="submit" data-testid="delete-office">Delete</button>
+    </form>
+  </li>
+</ul>
+</body>
+</html>

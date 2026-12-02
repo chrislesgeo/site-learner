@@ -1,0 +1,20 @@
+{
+  "domain": "example-shop.test",
+  "automation": {"status": "allowed", "checked": "2026-12-02", "note": "terms reviewed; no clause against automated use"},
+  "cloud_ok": false,
+  "page_types": {
+    "home":           {"url_pattern": "^/$",          "landmarks": ["role=searchbox"]},
+    "search_results": {"url_pattern": "^/search",     "landmarks": ["[data-testid=result]"]},
+    "item":           {"url_pattern": "^/p/[^/]+$",   "landmarks": ["role=button[name=/add to cart/i]"]},
+    "cart":           {"url_pattern": "^/cart",       "landmarks": ["text=/subtotal/i"]}
+  },
+  "logged_in_marker": ["role=link[name=/account/i]"],
+  "hazards": [
+    {"kind": "cookie_banner", "dismiss": {"op": "click", "target": {"role": "button", "name": "Reject all", "alts": ["#reject"]}}},
+    {"kind": "final_button", "page_type": "cart", "target": {"role": "button", "name": "Place order", "alts": ["[data-testid=checkout]"]}},
+    {"kind": "payment_page", "url_pattern": "^/pay"}
+  ],
+  "challenge_markers": ["text=/verify you are human/i", "iframe[src*=captcha]"],
+  "politeness": {"min_interval_s": 2.0, "max_pages_per_run": 30},
+  "stats": {"runs": 0, "challenges": 0, "handoffs": 0}
+}

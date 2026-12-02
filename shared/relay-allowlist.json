@@ -1,0 +1,47 @@
+{
+  "$comment": "CDP methods and events the extension relay forwards (SPEC §4.4). Mirrors that table exactly. Changing this file needs a matching SPEC change, tests on both sides, and the human's explicit yes (CLAUDE.md hard rule 3).",
+  "version": 1,
+  "commands": {
+    "Page.enable":                    {"checks": []},
+    "Page.getFrameTree":              {"checks": []},
+    "Page.getNavigationHistory":      {"checks": []},
+    "Page.stopLoading":               {"checks": []},
+    "Page.navigate":                  {"checks": ["origin_granted", "pacing"]},
+    "Page.reload":                    {"checks": ["origin_granted", "pacing"]},
+    "Page.navigateToHistoryEntry":    {"checks": ["origin_granted", "pacing"]},
+    "Input.dispatchMouseEvent":       {"checks": ["point_in_viewport", "final_guard_on_mouse_pressed"]},
+    "Input.dispatchKeyEvent":         {"checks": ["final_guard_on_enter_space"]},
+    "Input.insertText":               {"checks": ["not_password_field"]},
+    "DOM.getDocument":                {"checks": ["depth_at_most_1"]},
+    "DOM.scrollIntoViewIfNeeded":     {"checks": []},
+    "DOM.getContentQuads":            {"checks": []},
+    "DOM.focus":                      {"checks": []},
+    "Accessibility.queryAXTree":      {"checks": []},
+    "Accessibility.getPartialAXTree": {"checks": []}
+  },
+  "events": [
+    "Page.frameNavigated",
+    "Page.loadEventFired",
+    "Page.domContentEventFired",
+    "Page.lifecycleEvent",
+    "Page.javascriptDialogOpening"
+  ],
+  "never": {
+    "domains": ["Runtime", "Network", "Storage", "Fetch", "Emulation", "Debugger", "Browser", "Target"],
+    "methods": [
+      "Page.captureScreenshot",
+      "Page.printToPDF",
+      "DOM.setFileInputFiles",
+      "Page.handleJavaScriptDialog"
+    ]
+  },
+  "check_descriptions": {
+    "origin_granted": "Target URL's origin is granted for this run.",
+    "pacing": "At least min_interval_s since the last navigation; page budget not used up.",
+    "point_in_viewport": "x and y lie inside the current viewport.",
+    "final_guard_on_mouse_pressed": "A left mousePressed goes through the final-action guard (hitTest + approval token).",
+    "final_guard_on_enter_space": "Enter and Space key events go through the final-action guard.",
+    "not_password_field": "The focused element is not a password field.",
+    "depth_at_most_1": "params.depth is absent or <= 1."
+  }
+}

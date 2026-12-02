@@ -1,0 +1,407 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://site-learner.local/shared/skill.schema.json",
+  "title": "SkillFormats",
+  "description": "site-learner skill, site and recording formats (SPEC §7). Use $defs/Site for sites/<domain>/site.json, $defs/Skill for sites/<domain>/skills/<id>.json, $defs/Recording for recordings/<id>.json. Rules that need more than one file (>=2 locators, every param used, ...) are static checks (SPEC §10), not schema.",
+  "$defs": {
+    "Identifier": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "Target": {
+      "description": "One element, described by several locators in preference order: role+name first, then alts (test id, label/text, CSS) as written.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "role": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "description": "Accessible name. '/regex/flags' is a regular expression."},
+        "alts": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      },
+      "anyOf": [
+        {"required": ["role"]},
+        {"required": ["alts"], "properties": {"alts": {"minItems": 1}}}
+      ]
+    },
+    "Rect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": {"type": "number"},
+        "y": {"type": "number"},
+        "width": {"type": "number", "minimum": 0},
+        "height": {"type": "number", "minimum": 0}
+      }
+    },
+    "RecordedTarget": {
+      "description": "Every locator the recorder captured for one element at action time (null when it had none).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "name", "testid", "label", "text", "css"],
+      "properties": {
+        "role": {"type": ["string", "null"]},
+        "name": {"type": ["string", "null"]},
+        "testid": {"type": ["string", "null"]},
+        "label": {"type": ["string", "null"]},
+        "text": {"type": ["string", "null"]},
+        "css": {"type": ["string", "null"]},
+        "rect": {"$ref": "#/$defs/Rect"}
+      }
+    },
+
+    "PageType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url_pattern", "landmarks"],
+      "properties": {
+        "url_pattern": {"type": "string", "description": "Regex on the URL path + query."},
+        "landmarks": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "Hazard": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "dismiss"],
+          "properties": {
+            "kind": {"const": "cookie_banner"},
+            "dismiss": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["op", "target"],
+              "properties": {"op": {"const": "click"}, "target": {"$ref": "#/$defs/Target"}}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target"],
+          "properties": {
+            "kind": {"const": "final_button"},
+            "page_type": {"type": "string"},
+            "target": {"$ref": "#/$defs/Target"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "url_pattern"],
+          "properties": {
+            "kind": {"const": "payment_page"},
+            "url_pattern": {"type": "string"}
+          }
+        }
+      ]
+    },
+    "SitePoliteness": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_interval_s": {"type": "number", "minimum": 0},
+        "max_pages_per_run": {"type": "integer", "minimum": 1},
+        "backoff_initial_s": {"type": "number", "minimum": 0},
+        "backoff_max_s": {"type": "number", "minimum": 0},
+        "max_retries": {"type": "integer", "minimum": 0}
+      }
+    },
+    "Site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domain", "automation", "cloud_ok", "page_types", "logged_in_marker", "hazards", "challenge_markers", "politeness", "stats"],
+      "properties": {
+        "domain": {"type": "string", "minLength": 1},
+        "automation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "checked", "note"],
+          "properties": {
+            "status": {"enum": ["allowed", "unclear", "forbidden"]},
+            "checked": {"type": "string", "format": "date"},
+            "note": {"type": "string"}
+          }
+        },
+        "cloud_ok": {"type": "boolean"},
+        "page_types": {"type": "object", "additionalProperties": {"$ref": "#/$defs/PageType"}},
+        "logged_in_marker": {"type": "array", "items": {"type": "string"}},
+        "hazards": {"type": "array", "items": {"$ref": "#/$defs/Hazard"}},
+        "challenge_markers": {"type": "array", "items": {"type": "string"}},
+        "politeness": {"$ref": "#/$defs/SitePoliteness"},
+        "stats": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["runs", "challenges", "handoffs"],
+          "properties": {
+            "runs": {"type": "integer", "minimum": 0},
+            "challenges": {"type": "integer", "minimum": 0},
+            "handoffs": {"type": "integer", "minimum": 0}
+          }
+        }
+      },
+      "if": {"properties": {"automation": {"properties": {"status": {"const": "forbidden"}}}}},
+      "then": {"properties": {"cloud_ok": {"const": false}}}
+    },
+
+    "Param": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "required"],
+      "properties": {
+        "type": {"enum": ["string", "enum", "number", "integer", "boolean"]},
+        "required": {"type": "boolean"},
+        "description": {"type": "string"},
+        "values": {"type": "array", "items": {"type": "string"}, "minItems": 1, "uniqueItems": true},
+        "examples": {"type": "array"}
+      },
+      "if": {"properties": {"type": {"const": "enum"}}},
+      "then": {"required": ["values"]},
+      "else": {"not": {"required": ["values"]}}
+    },
+    "WaitCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "page_type": {"type": "string"},
+        "target": {"$ref": "#/$defs/Target"},
+        "url_pattern": {"type": "string"}
+      }
+    },
+    "ExtractField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selector": {"type": "string"},
+        "attr": {"type": "string", "description": "Attribute to read; text content when absent."},
+        "role": {"type": "string"},
+        "name": {"type": "string"}
+      },
+      "anyOf": [{"required": ["selector"]}, {"required": ["role"]}]
+    },
+    "Step": {
+      "oneOf": [
+        {"$ref": "#/$defs/StepGoto"},
+        {"$ref": "#/$defs/StepClick"},
+        {"$ref": "#/$defs/StepHover"},
+        {"$ref": "#/$defs/StepFill"},
+        {"$ref": "#/$defs/StepSelect"},
+        {"$ref": "#/$defs/StepPress"},
+        {"$ref": "#/$defs/StepWait"},
+        {"$ref": "#/$defs/StepExtract"},
+        {"$ref": "#/$defs/StepAgentic"}
+      ]
+    },
+    "StepGoto": {
+      "type": "object", "additionalProperties": false, "required": ["op", "url"],
+      "properties": {"op": {"const": "goto"}, "url": {"type": "string", "minLength": 1}}
+    },
+    "StepClick": {
+      "type": "object", "additionalProperties": false, "required": ["op", "target"],
+      "properties": {"op": {"const": "click"}, "target": {"$ref": "#/$defs/Target"}}
+    },
+    "StepHover": {
+      "type": "object", "additionalProperties": false, "required": ["op", "target"],
+      "properties": {"op": {"const": "hover"}, "target": {"$ref": "#/$defs/Target"}}
+    },
+    "StepFill": {
+      "type": "object", "additionalProperties": false, "required": ["op", "target", "value"],
+      "properties": {"op": {"const": "fill"}, "target": {"$ref": "#/$defs/Target"}, "value": {"type": "string"}}
+    },
+    "StepSelect": {
+      "type": "object", "additionalProperties": false, "required": ["op", "target", "value"],
+      "properties": {"op": {"const": "select"}, "target": {"$ref": "#/$defs/Target"}, "value": {"type": "string"}}
+    },
+    "StepPress": {
+      "type": "object", "additionalProperties": false, "required": ["op", "key"],
+      "properties": {"op": {"const": "press"}, "key": {"type": "string", "minLength": 1}, "target": {"$ref": "#/$defs/Target"}}
+    },
+    "StepWait": {
+      "type": "object", "additionalProperties": false, "required": ["op", "for"],
+      "properties": {
+        "op": {"const": "wait"},
+        "for": {"$ref": "#/$defs/WaitCondition"},
+        "timeout_s": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "StepExtract": {
+      "type": "object", "additionalProperties": false, "required": ["op", "fields"],
+      "properties": {
+        "op": {"const": "extract"},
+        "list": {"type": "string", "description": "Selector for repeated rows; fields are read inside each row (max 50)."},
+        "fields": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/ExtractField"}}
+      }
+    },
+    "StepAgentic": {
+      "type": "object", "additionalProperties": false, "required": ["op", "instruction", "max_steps"],
+      "properties": {
+        "op": {"const": "agentic"},
+        "instruction": {"type": "string", "minLength": 1},
+        "max_steps": {"type": "integer", "minimum": 1, "maximum": 5}
+      }
+    },
+    "Assertion": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "min_count": {
+          "type": "object", "additionalProperties": false, "required": ["selector", "n"],
+          "properties": {"selector": {"type": "string"}, "n": {"type": "integer", "minimum": 0}}
+        },
+        "exists": {"$ref": "#/$defs/Target"},
+        "url_matches": {"type": "string"},
+        "text_present": {"type": "string"}
+      }
+    },
+    "UsageLogEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "outcome"],
+      "properties": {
+        "date": {"type": "string", "format": "date"},
+        "outcome": {"enum": ["ok", "fail", "repaired", "promoted", "retired"]},
+        "broke": {"type": "string"},
+        "fix": {"type": "string"}
+      }
+    },
+    "Skill": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "site", "version", "status", "kind", "description", "params", "pre", "steps", "post", "final", "hosts", "source", "stats", "usage_log"],
+      "properties": {
+        "id": {"$ref": "#/$defs/Identifier"},
+        "site": {"type": "string", "minLength": 1},
+        "version": {"type": "integer", "minimum": 1},
+        "status": {"enum": ["active", "candidate", "retired"]},
+        "kind": {"enum": ["discover", "navigate", "extract", "act"]},
+        "description": {"type": "string", "minLength": 1},
+        "params": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/Identifier"},
+          "additionalProperties": {"$ref": "#/$defs/Param"}
+        },
+        "pre": {
+          "type": "object", "additionalProperties": false, "required": ["page_types"],
+          "properties": {
+            "page_types": {"type": "array", "items": {"type": "string"}},
+            "logged_in": {"type": "boolean"}
+          }
+        },
+        "fast_path": {
+          "type": "object", "additionalProperties": false, "required": ["goto"],
+          "properties": {"goto": {"type": "string", "minLength": 1}}
+        },
+        "steps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/Step"}},
+        "post": {
+          "type": "object", "additionalProperties": false, "required": ["page_type", "assert"],
+          "properties": {
+            "page_type": {"type": "string"},
+            "assert": {"type": "array", "items": {"$ref": "#/$defs/Assertion"}}
+          }
+        },
+        "final": {"type": "boolean"},
+        "final_target": {"$ref": "#/$defs/Target"},
+        "hosts": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"enum": ["extension", "cloud"]},
+          "contains": {"const": "extension"}
+        },
+        "source": {
+          "type": "object", "additionalProperties": false, "required": ["kind"],
+          "properties": {
+            "kind": {"enum": ["demonstration", "devtools_import", "repair", "mined", "exploration", "hand_written"]},
+            "recording_id": {"type": "string", "pattern": "^rec_"}
+          }
+        },
+        "stats": {
+          "type": "object", "additionalProperties": false,
+          "required": ["runs", "fails", "steps_total", "agentic_steps", "last_ok"],
+          "properties": {
+            "runs": {"type": "integer", "minimum": 0},
+            "fails": {"type": "integer", "minimum": 0},
+            "steps_total": {"type": "integer", "minimum": 0},
+            "agentic_steps": {"type": "integer", "minimum": 0},
+            "last_ok": {"type": ["string", "null"]}
+          }
+        },
+        "usage_log": {"type": "array", "items": {"$ref": "#/$defs/UsageLogEntry"}}
+      },
+      "if": {"properties": {"final": {"const": true}}},
+      "then": {"required": ["final_target"]}
+    },
+
+    "ValueKind": {
+      "type": "string",
+      "pattern": "^(param:[a-z][a-z0-9_]*|literal|secret)$"
+    },
+    "RecordingEvent": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["t", "type", "url"],
+          "properties": {
+            "t": {"type": "integer", "minimum": 0},
+            "type": {"const": "navigate"},
+            "url": {"type": "string"},
+            "page_type": {"type": ["string", "null"]}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["t", "type", "target"],
+          "properties": {
+            "t": {"type": "integer", "minimum": 0},
+            "type": {"const": "click"},
+            "target": {"$ref": "#/$defs/RecordedTarget"}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["t", "type", "target", "value_kind"],
+          "properties": {
+            "t": {"type": "integer", "minimum": 0},
+            "type": {"enum": ["input", "select"]},
+            "target": {"$ref": "#/$defs/RecordedTarget"},
+            "value": {"type": "string"},
+            "value_kind": {"$ref": "#/$defs/ValueKind"}
+          },
+          "if": {"properties": {"value_kind": {"const": "secret"}}},
+          "then": {"not": {"required": ["value"]}},
+          "else": {"required": ["value"]}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["t", "type", "key"],
+          "properties": {
+            "t": {"type": "integer", "minimum": 0},
+            "type": {"const": "key"},
+            "key": {"enum": ["Enter", "Escape", "Tab"]},
+            "target": {"$ref": "#/$defs/RecordedTarget"}
+          }
+        }
+      ]
+    },
+    "Recording": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recording_id", "site", "name", "goal", "events", "snapshots", "final_target"],
+      "properties": {
+        "recording_id": {"type": "string", "pattern": "^rec_[A-Za-z0-9]+$"},
+        "site": {"type": "string", "minLength": 1},
+        "name": {"$ref": "#/$defs/Identifier"},
+        "goal": {"type": "string"},
+        "events": {"type": "array", "items": {"$ref": "#/$defs/RecordingEvent"}},
+        "snapshots": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["t", "url", "refs"],
+            "properties": {
+              "t": {"type": "integer", "minimum": 0},
+              "url": {"type": "string"},
+              "refs": {"type": "string"}
+            }
+          }
+        },
+        "final_target": {"oneOf": [{"$ref": "#/$defs/RecordedTarget"}, {"type": "null"}]}
+      }
+    }
+  }
+}
