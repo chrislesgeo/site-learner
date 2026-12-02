@@ -63,7 +63,8 @@ class CdpDriverBase:
 
     # ---- to implement ------------------------------------------------------------------
 
-    async def send(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def send(self, method: str, params: dict[str, Any] | None = None, *,
+                   expect_focus: dict[str, Any] | None = None) -> dict[str, Any]:
         raise NotImplementedError
 
     async def helper(self, name: str, **args: Any) -> dict[str, Any]:
@@ -149,27 +150,27 @@ class CdpDriverBase:
         await self.send("Input.dispatchMouseEvent",
                         {"type": "mouseWheel", "x": x, "y": y, "deltaX": 0, "deltaY": delta_y})
 
-    async def insert_text(self, text: str) -> None:
-        await self.send("Input.insertText", {"text": text})
+    async def insert_text(self, text: str, expect_focus: dict[str, Any] | None = None) -> None:
+        await self.send("Input.insertText", {"text": text}, expect_focus=expect_focus)
 
-    async def type_keys(self, text: str, interval_s: float = 0.03) -> None:
+    async def type_keys(self, text: str, interval_s: float = 0.03, expect_focus: dict[str, Any] | None = None) -> None:
         """One key event per character at a fixed rate, for fields that ignore
         Input.insertText (CLAUDE.md: compatibility, not to look human)."""
         for ch in text:
             k: dict[str, Any] = {"key": ch, "text": ch, "unmodifiedText": ch}
             if ch == " ":
                 k |= {"code": "Space", "windowsVirtualKeyCode": 32}
-            await self.send("Input.dispatchKeyEvent", {"type": "keyDown", **k})
+            await self.send("Input.dispatchKeyEvent", {"type": "keyDown", **k}, expect_focus=expect_focus)
             await self.send("Input.dispatchKeyEvent", {"type": "keyUp", "key": ch})
             await asyncio.sleep(interval_s)
 
-    async def press(self, key: str) -> None:
+    async def press(self, key: str, expect_focus: dict[str, Any] | None = None) -> None:
         try:
             k = KEYS[key]
         except KeyError:
             raise NotAllowed(f"unsupported key {key!r}") from None
         down_type = "keyDown" if "text" in k else "rawKeyDown"
-        await self.send("Input.dispatchKeyEvent", {"type": down_type, **k})
+        await self.send("Input.dispatchKeyEvent", {"type": down_type, **k}, expect_focus=expect_focus)
         up = {f: v for f, v in k.items() if f not in ("text", "commands")}
         await self.send("Input.dispatchKeyEvent", {"type": "keyUp", **up})
 

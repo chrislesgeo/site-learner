@@ -67,7 +67,7 @@ async def test_relay_case(raw: dict[str, Any]) -> None:
         run.approvals.grant(Fingerprint(**t))
     gate = RelayGate(ALLOW, run)
     try:
-        await gate.check(c["method"], c["params"], CasePage(c))
+        await gate.check(c["method"], c["params"], CasePage(c), expect_focus=c.get("expect_focus"))
         got = "ok"
     except DriverError as e:
         got = e.code

@@ -51,6 +51,10 @@ class PaymentField(NotAllowed):
     code = "payment_field"
 
 
+class FocusMoved(NotAllowed):
+    code = "focus_moved"
+
+
 class FinalActionBlocked(NotAllowed):
     code = "final_action_blocked"
 
@@ -140,7 +144,9 @@ class RelayGate:
         self.run.blocked.append({"method": method, "code": err.code, "reason": str(err)})
         raise err
 
-    async def check(self, method: str, params: dict[str, Any], page: GatePage) -> None:
+    async def check(self, method: str, params: dict[str, Any], page: GatePage,
+                    expect_focus: dict[str, Any] | None = None) -> None:
+        self.expect_focus = expect_focus
         domain = method.split(".", 1)[0]
         if domain in self.never_domains or method in self.never_methods or method not in self.commands:
             self._refuse(NotAllowed(f"{method} is not on the relay allowlist"), method, params)
@@ -222,6 +228,23 @@ async def _final_guard_on_enter_space(gate: RelayGate, method: str, params: dict
     await gate._final_guard(target, page, "Enter" if enter else "Space")
 
 
+def focus_identity(el: dict[str, Any]) -> tuple[str | None, str, str | None]:
+    """(role, name, tag): how the brain and the relay name "the element that has focus"."""
+    return el.get("role"), el.get("name") or "", el.get("tag")
+
+
+async def _focus_matches_expectation(gate: RelayGate, method: str, params: dict[str, Any], page: GatePage) -> None:
+    want = getattr(gate, "expect_focus", None)
+    if want is None:
+        return
+    if method == "Input.dispatchKeyEvent" and params.get("type") not in KEY_DOWN_TYPES:
+        return
+    fi = await page.focus_info()
+    if not fi.get("found") or focus_identity(fi) != focus_identity(want):
+        raise FocusMoved(f"focus is on {fi.get('role') or fi.get('tag')} {fi.get('name')!r}, "
+                         f"not {want.get('role') or want.get('tag')} {want.get('name')!r}")
+
+
 async def _not_secret_field(gate: RelayGate, method: str, params: dict[str, Any], page: GatePage) -> None:
     fi = await page.focus_info()
     if fi.get("is_password"):
@@ -242,6 +265,7 @@ CHECKS: dict[str, Check] = {
     "point_in_viewport": _point_in_viewport,
     "final_guard_on_mouse_pressed": _final_guard_on_mouse_pressed,
     "final_guard_on_enter_space": _final_guard_on_enter_space,
+    "focus_matches_expectation": _focus_matches_expectation,
     "not_secret_field": _not_secret_field,
     "depth_at_most_1": _depth_at_most_1,
 }

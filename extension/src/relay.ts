@@ -34,6 +34,9 @@ export interface GuardElement {
 
 export interface FocusInfo {
   found?: boolean;
+  role?: string | null;
+  name?: string | null;
+  tag?: string | null;
   is_password?: boolean;
   is_payment?: boolean;
   enter_target?: GuardElement | null;
@@ -103,6 +106,15 @@ export function consumeToken(run: RunGuard, fp: Fingerprint): boolean {
 }
 
 type Params = Record<string, unknown>;
+
+/** The element the brain expects to have focus when it types (protocol `expect_focus`). */
+export interface ExpectFocus {
+  role: string | null;
+  name: string;
+  tag: string | null;
+}
+
+const KEY_DOWN_TYPES = ["keyDown", "rawKeyDown", "char"];
 type Check = (relay: Relay, method: string, params: Params, page: RelayPage) => Promise<void>;
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -119,6 +131,20 @@ async function finalGuard(relay: Relay, el: GuardElement | null | undefined, pag
 }
 
 export const CHECKS: Record<string, Check> = {
+  // Approved 2026-12-02 (ISSUES #23): a popup can take focus between the brain's
+  // check and the key; checking here, as the key goes out, narrows that to ms.
+  async focus_matches_expectation(relay, method, params, page) {
+    const want = relay.expectFocus;
+    if (!want) return;
+    if (method === "Input.dispatchKeyEvent" && !KEY_DOWN_TYPES.includes(params.type as string)) return;
+    const fi = await page.focusInfo();
+    const same = fi.found !== false && (fi.role ?? null) === (want.role ?? null) && (fi.name ?? "") === (want.name ?? "")
+      && (fi.tag ?? null) === (want.tag ?? null);
+    if (!same) {
+      throw new RelayError("focus_moved", `focus is on ${fi.role ?? fi.tag ?? "nothing"} "${fi.name ?? ""}"`);
+    }
+  },
+
   async origin_granted(relay, method, params, page) {
     let url: string | null;
     if (method === "Page.navigate") {
@@ -160,7 +186,7 @@ export const CHECKS: Record<string, Check> = {
   },
 
   async final_guard_on_enter_space(relay, _method, params, page) {
-    if (!["keyDown", "rawKeyDown", "char"].includes(params.type as string)) return;
+    if (!KEY_DOWN_TYPES.includes(params.type as string)) return;
     const { key, code, text } = params;
     const vk = params.windowsVirtualKeyCode;
     const enter = key === "Enter" || code === "Enter" || code === "NumpadEnter" || text === "\r" || text === "\n"
@@ -193,6 +219,8 @@ export interface BlockedEntry {
 
 export class Relay {
   readonly blocked: BlockedEntry[] = [];
+  /** Set for the duration of one check() call. */
+  expectFocus: ExpectFocus | null = null;
   private readonly events: Set<string>;
 
   constructor(
@@ -206,7 +234,8 @@ export class Relay {
   }
 
   /** Throws RelayError unless the command may be forwarded. */
-  async check(method: string, params: Params, page: RelayPage): Promise<void> {
+  async check(method: string, params: Params, page: RelayPage, expectFocus: ExpectFocus | null = null): Promise<void> {
+    this.expectFocus = expectFocus;
     const domain = method.split(".", 1)[0] ?? "";
     const cmd = Object.prototype.hasOwnProperty.call(this.allowlist.commands, method)
       ? this.allowlist.commands[method]

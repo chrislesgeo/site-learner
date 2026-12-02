@@ -178,8 +178,8 @@ parameters pass the method's check. Everything else returns
 | `Page.enable`, `Page.getFrameTree`, `Page.getNavigationHistory`, `Page.stopLoading` | – |
 | `Page.navigate`, `Page.reload`, `Page.navigateToHistoryEntry` | target URL's origin is granted for this run; pacing |
 | `Input.dispatchMouseEvent` | point inside viewport; `mousePressed` goes through the final-action guard |
-| `Input.dispatchKeyEvent` | Enter/Space go through the final-action guard |
-| `Input.insertText` | focused element is not a password or payment field |
+| `Input.dispatchKeyEvent` | Enter/Space go through the final-action guard; focus matches `expect_focus` if given |
+| `Input.insertText` | focused element is not a password or payment field; focus matches `expect_focus` if given |
 | `DOM.getDocument` (depth ≤ 1), `DOM.scrollIntoViewIfNeeded`, `DOM.getContentQuads`, `DOM.focus` | – |
 | `Accessibility.queryAXTree`, `Accessibility.getPartialAXTree` | – |
 
@@ -288,7 +288,7 @@ Brain → extension:
 | Message | Fields |
 |---|---|
 | `run_start` | `run_id`, `origin`, `mode` (`run` / `validate`), `site_status`, `title`, `hazards?` (final_button targets; only make the extension's guard stricter), `politeness?` (never below the extension's floor: 2 s, 30 pages) |
-| `cdp` | `id`, `run_id`, `method`, `params` |
+| `cdp` | `id`, `run_id`, `method`, `params`, `expect_focus?` (`role`, `name`, `tag` of the element the brain typed into; the relay refuses `focus_moved` if focus is elsewhere) |
 | `helper` | `id`, `run_id`, `name`, `args` |
 | `step` | `run_id`, `text` (plain-language step for the run view) |
 | `request_approval` | `run_id`, `fingerprint` (`origin`, `path`, `role`, `name`), `summary` |

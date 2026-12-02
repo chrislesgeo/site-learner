@@ -158,6 +158,14 @@ export interface Cdp {
   run_id: RunId;
   method: string;
   params: {};
+  /**
+   * For Input.insertText / dispatchKeyEvent: the element the brain expects to be focused. The relay refuses (focus_moved) if another element has focus.
+   */
+  expect_focus?: {
+    role: string | null;
+    name: string;
+    tag: string | null;
+  };
 }
 export interface Helper {
   type: "helper";

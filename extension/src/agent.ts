@@ -5,7 +5,7 @@
 // detached at the end; Chrome's "started debugging this browser" banner stays
 // visible (no --silent-debugger-extension-api, hard rule 4).
 
-import { ALLOWLIST, type Fingerprint, type FocusInfo, type GuardElement, Relay, RelayError, type RelayPage,
+import { ALLOWLIST, type ExpectFocus, type Fingerprint, type FocusInfo, type GuardElement, Relay, RelayError, type RelayPage,
   newRunGuard, originOf } from "./relay";
 
 // The helpers the brain may call (shared/protocol.schema.json, Helper.name; a unit test checks they match).
@@ -103,9 +103,10 @@ export class AgentRun implements RelayPage {
 
   // ---- relayed commands ------------------------------------------------------------
 
-  async cdp(method: string, params: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async cdp(method: string, params: Record<string, unknown>, expectFocus: ExpectFocus | null = null):
+    Promise<Record<string, unknown>> {
     if (this.view.status !== "running") throw new RelayError("run_paused", `run is ${this.view.status}`);
-    await this.relay.check(method, params, this);
+    await this.relay.check(method, params, this, expectFocus);
     if (!method.startsWith("Input.")) return this.raw(method, params);
     // Input.* doesn't return while a JS dialog blocks the page: return when one opens.
     const dialog = new Promise<Record<string, unknown>>((resolve) => this.dialogWaiters.push(() => resolve({})));

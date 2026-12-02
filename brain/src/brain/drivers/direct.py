@@ -105,12 +105,13 @@ class DirectCdpDriver(CdpDriverBase):
 
     # ---- the relay surface ---------------------------------------------------------
 
-    async def send(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def send(self, method: str, params: dict[str, Any] | None = None, *,
+                   expect_focus: dict[str, Any] | None = None) -> dict[str, Any]:
         """One relayed command: allowlist + checks, then CDP. The executor's only raw path."""
         params = dict(params or {})
         if self.paused and method != "Page.enable":
             raise RunPaused(f"run is paused ({self.paused})", reason=self.paused)
-        await self.gate.check(method, params, self)
+        await self.gate.check(method, params, self, expect_focus=expect_focus)
         self.relay_calls += 1
         if method.startswith("Input."):
             result = await self._input(method, params)

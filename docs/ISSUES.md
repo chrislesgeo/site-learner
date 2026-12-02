@@ -135,16 +135,6 @@ terms were not checked (Myntra's forbid automation). `sites/*/site.json` say so.
     before any further live use. (Refusing `forbidden` sites in code: done.)
 22. **High: new-tab links block open_item on 2–3 of 6 sites** (Myntra,
     BigBasket, likely Nykaa). This is #4 for real; it needs the decision there.
-23. **High: popups take focus, and a race remains.** Flipkart's login popup can
-    grab focus between focusing the search box and typing. The executor checks
-    focus before typing, after typing and before Enter, and retries a fill once
-    after dismissing declared overlays. But focus can still move in the
-    milliseconds between the last check and the key event (the fixture test
-    sees it about 1 run in 15): text, or Enter, then lands in the popup's field.
-    On a phone/OTP login form that Enter would request an OTP. **Fix (needs a
-    yes, it's a new relay check):** let `Input.insertText` / `Input.dispatchKeyEvent`
-    carry the element the brain expects to be focused, and have the extension
-    check it at the moment it forwards the key.
 25. **Medium: phone + OTP login forms are not detected as login pages**
     (`login_form` needs a password field). Indian sites mostly log in by phone/OTP.
     Detect OTP/phone login forms too (hard rule 5 hand-off).
@@ -194,6 +184,13 @@ terms were not checked (Myntra's forbid automation). `sites/*/site.json` say so.
   appears a moment after attach and shrinks the viewport; a click located just
   before it is refused as outside the viewport. The executor re-locates and
   retries such a click once.
+- **Popups taking focus** (was #23): the brain checks focus before typing,
+  after typing and before Enter, and now also sends `expect_focus` with each
+  typing / key command; the relay (extension and DirectCdpDriver's gate)
+  refuses `focus_moved` if another element has focus as the key goes out
+  (approved 2026-12-02). The fixture popup test went from ~1 failure in 15 to
+  15/15 (direct) and 8/8 (extension). The check and the key are still two calls
+  into Chrome, so a window of a few ms remains.
 - **Pacing on two clocks:** the brain waits 0.1 s past the minimum interval, so
   the extension's own check never sees 1.99 s.
 

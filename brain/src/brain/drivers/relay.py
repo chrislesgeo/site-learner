@@ -16,7 +16,7 @@ from typing import Any
 from brain.api.hub import Disconnected, Hub, RECONNECT_GRACE_S
 from brain.drivers.base import CdpDriverBase, HelperFailed
 from brain.drivers.gate import (
-    DriverError, FinalActionBlocked, NotAllowed, OriginNotGranted, OutsideViewport, PacingRefused, PasswordField,
+    DriverError, FinalActionBlocked, FocusMoved, NotAllowed, OriginNotGranted, OutsideViewport, PacingRefused, PasswordField,
     PaymentField, RunPaused,
 )
 from brain.exec.guard import Fingerprint
@@ -27,6 +27,7 @@ ERRORS: dict[str, type[DriverError]] = {
     "origin_not_granted": OriginNotGranted,
     "point_outside_viewport": OutsideViewport,
     "final_action_blocked": FinalActionBlocked,
+    "focus_moved": FocusMoved,
     "password_field": PasswordField,
     "payment_field": PaymentField,
     "pacing": PacingRefused,
@@ -102,12 +103,17 @@ class RelayDriver(CdpDriverBase):
         except TimeoutError:
             raise DriverError(f"no reply from the extension to {msg.get('method') or msg.get('name')}") from None
 
-    async def send(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def send(self, method: str, params: dict[str, Any] | None = None, *,
+                   expect_focus: dict[str, Any] | None = None) -> dict[str, Any]:
         params = dict(params or {})
         if self.paused and self.paused != "dialog":
             raise RunPaused(f"run is paused ({self.paused})", reason=self.paused)
         self.relay_calls += 1
-        reply = await self._request({"type": "cdp", "method": method, "params": params})
+        msg: dict[str, Any] = {"type": "cdp", "method": method, "params": params}
+        if expect_focus is not None:
+            msg["expect_focus"] = {"role": expect_focus.get("role"), "name": expect_focus.get("name") or "",
+                                   "tag": expect_focus.get("tag")}
+        reply = await self._request(msg)
         self.bytes += len(json.dumps(params)) + len(json.dumps(reply))
         if "error" in reply:
             code = reply["error"]

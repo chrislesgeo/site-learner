@@ -166,12 +166,19 @@ class RunStart(_Strict):
     politeness: RunPoliteness | None = None
 
 
+class ExpectFocus(_Strict):
+    role: str | None
+    name: str
+    tag: str | None
+
+
 class Cdp(_Strict):
     type: Literal["cdp"]
     id: RequestId
     run_id: RunId
     method: Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Za-z]*\.[a-zA-Z]+$")]
     params: dict[str, Any]
+    expect_focus: ExpectFocus | None = None
 
 
 class Helper(_Strict):

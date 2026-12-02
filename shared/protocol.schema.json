@@ -213,7 +213,16 @@
         "id": {"$ref": "#/$defs/RequestId"},
         "run_id": {"$ref": "#/$defs/RunId"},
         "method": {"type": "string", "pattern": "^[A-Z][A-Za-z]*\\.[a-zA-Z]+$"},
-        "params": {"type": "object"}
+        "params": {"type": "object"},
+        "expect_focus": {
+          "description": "For Input.insertText / dispatchKeyEvent: the element the brain expects to be focused. The relay refuses (focus_moved) if another element has focus.",
+          "type": "object", "additionalProperties": false, "required": ["role", "name", "tag"],
+          "properties": {
+            "role": {"type": ["string", "null"]},
+            "name": {"type": "string"},
+            "tag": {"type": ["string", "null"]}
+          }
+        }
       }
     },
     "Helper": {

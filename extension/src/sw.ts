@@ -8,7 +8,7 @@
 import { AgentRun, type PauseReason, type RunStartMsg } from "./agent";
 import { BLOCKED_HOSTS, BRAIN_HTTP, BRAIN_WS } from "./config";
 import type { PanelRequest, PanelState } from "./messages";
-import { type Fingerprint, RelayError, originOf } from "./relay";
+import { type ExpectFocus, type Fingerprint, RelayError, originOf } from "./relay";
 
 const PING_MS = 20_000;
 const BACKOFF_MIN_MS = 1_000;
@@ -224,7 +224,8 @@ async function handle(msg: Msg): Promise<void> {
       const r = activeRun(msg.run_id);
       if (!r) return send({ type: "cdp_result", id: msg.id, error: "no_active_run" });
       try {
-        const result = await r.cdp(String(msg.method), (msg.params ?? {}) as Record<string, unknown>);
+        const expect = msg.expect_focus && typeof msg.expect_focus === "object" ? msg.expect_focus as ExpectFocus : null;
+        const result = await r.cdp(String(msg.method), (msg.params ?? {}) as Record<string, unknown>, expect);
         send({ type: "cdp_result", id: msg.id, result: result ?? {} });
       } catch (e) {
         send({ type: "cdp_result", id: msg.id, error: errorCode(e) });

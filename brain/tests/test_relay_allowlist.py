@@ -76,8 +76,8 @@ def test_parameter_checks_match_spec() -> None:
     for m in ("Page.navigate", "Page.reload", "Page.navigateToHistoryEntry"):
         assert cmds[m]["checks"] == ["origin_granted", "pacing"]
     assert cmds["Input.dispatchMouseEvent"]["checks"] == ["point_in_viewport", "final_guard_on_mouse_pressed"]
-    assert cmds["Input.dispatchKeyEvent"]["checks"] == ["final_guard_on_enter_space"]
-    assert cmds["Input.insertText"]["checks"] == ["not_secret_field"]
+    assert cmds["Input.dispatchKeyEvent"]["checks"] == ["focus_matches_expectation", "final_guard_on_enter_space"]
+    assert cmds["Input.insertText"]["checks"] == ["focus_matches_expectation", "not_secret_field"]
     assert cmds["DOM.getDocument"]["checks"] == ["depth_at_most_1"]
 
 

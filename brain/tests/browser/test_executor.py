@@ -365,10 +365,9 @@ async def test_fill_fails_when_a_popup_takes_focus(open_site):
     }""")
     before = len(h.state.paths)
     r = await h.skill(without_fast_path(h.lib.skill("search_products")), {"query": "socks"})
-    # Usually caught ("focus moved" while typing or before Enter). Rarely the popup wins
-    # in the milliseconds between the last check and the key, and Enter lands in the
-    # popup's field (ISSUES #23). Always: the run fails and the search is not submitted.
-    assert r.status == "failed"
+    # The brain checks focus before typing and before Enter; the relay checks it again
+    # as each key goes out (expect_focus, ISSUES #23). Enter never reaches the popup.
+    assert r.status == "failed" and "focus moved" in r.reason, r.reason
     assert not any("q=socks" in p for p in h.state.paths[before:])
 
 

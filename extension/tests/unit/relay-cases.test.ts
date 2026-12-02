@@ -44,7 +44,7 @@ describe("shared relay cases", () => {
       const relay = new Relay(ALLOWLIST, run, () => now);
       let got = "ok";
       try {
-        await relay.check(c.method, c.params, pageOf(c));
+        await relay.check(c.method, c.params, pageOf(c), c.expect_focus ?? null);
       } catch (e) {
         if (!(e instanceof RelayError)) throw e;
         got = e.code;

@@ -29,7 +29,9 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 
-from brain.drivers.gate import DriverError, FinalActionBlocked, OutsideViewport, PacingRefused, RunPaused, origin_of
+from brain.drivers.gate import (
+    DriverError, FinalActionBlocked, FocusMoved, OutsideViewport, PacingRefused, RunPaused, origin_of,
+)
 from brain.exec.guard import Fingerprint, FinalActionStopped, ServerGuard, refuses_typing
 from brain.exec.pacing import Pacer, PageBudgetExceeded
 from brain.exec.params import ParamError, Unbound, bind, fill, fill_obj, fill_url, placeholders_in
@@ -124,6 +126,10 @@ async def _first_then(it: Any, then: Any) -> Any:
     """The next item of `it`, then `then()` once it is used up."""
     nxt = next(it, None)
     return nxt if nxt is not None else await then()
+
+
+def _expect(ident: tuple[str | None, str, str | None]) -> dict[str, Any]:
+    return {"role": ident[0], "name": ident[1], "tag": ident[2]}
 
 
 def _identity(el: dict[str, Any]) -> tuple[str | None, str, str | None]:
@@ -433,8 +439,12 @@ class Executor:
         if not fi.get("editable"):
             raise _Stop("failed", f"the focused element is not editable ({fi.get('tag')})")
         self._check_focus(fi, _identity(m.info), "before typing")
-        await self.driver.press("SelectAll")
-        await self.driver.insert_text(value)
+        want = _expect(_identity(m.info))
+        try:  # the relay re-checks focus at the moment it forwards each key (ISSUES #23)
+            await self.driver.press("SelectAll", expect_focus=want)
+            await self.driver.insert_text(value, expect_focus=want)
+        except FocusMoved as e:
+            raise _Stop("failed", f"focus moved while typing: {e}") from None
         # a popup can take focus at any moment: make sure the text went where we meant
         self._check_focus(await self.driver.helper("focusInfo", hazards=self._hazards), _identity(m.info),
                           "while typing")
@@ -475,7 +485,10 @@ class Executor:
                 await self.guard.check(el, await self._fingerprint(el))
             await self._mark_action()
             await self.pacer.wait_slot()
-        await self.driver.press(key)
+        try:
+            await self.driver.press(key, expect_focus=_expect(self._focused) if self._focused else None)
+        except FocusMoved as e:
+            raise _Stop("failed", f"focus moved before {key}: {e}") from None
 
     async def _wait(self, cond: dict[str, Any], timeout_s: float | None, t: StepTrace) -> None:
         deadline = time.monotonic() + (timeout_s or self.wait_timeout_s)
