@@ -60,8 +60,18 @@ class Harness:
     driver: DirectCdpDriver
     executor: Executor
     pacer: Pacer
-    clock: FakeClock
-    run: RunGuardState
+    clock: FakeClock | None
+    run: RunGuardState | None  # the brain-side relay gate (direct driver only)
+    kind: str = "direct"
+    agent_page: Any = None  # Playwright page of the agent tab (to act as the site or the user)
+
+    @property
+    def page(self) -> Any:
+        return self.agent_page if self.agent_page is not None else self.driver._page_for_tests  # type: ignore[attr-defined]
+
+    @property
+    def run_id(self) -> str:
+        return self.executor.run_id
 
     @property
     def url(self) -> str:
@@ -109,6 +119,8 @@ async def open_site(
 ) -> AsyncIterator[Callable[..., Any]]:
     """`h = await open_site("shop")`: fixture server + Chromium + executor for that site.
 
+    (tests/e2e/conftest.py provides the same fixture through the real extension.)
+
     library: which fixtures/sites/<name> to load skills from (drift uses "shop"),
              or a Site object for sites without one.
     mode:    the relay's mode; guard_mode / approver: the brain guard's (they
@@ -118,7 +130,7 @@ async def open_site(
 
         async def _open(name: str, *, library: str | Site | None = None, mode: str = "validate",
                         guard_mode: str | None = None, approver: Approver | None = None,
-                        politeness: dict[str, Any] | None = None) -> Harness:
+                        politeness: dict[str, Any] | None = None, user: str | None = None) -> Harness:
             fx = fixture_site(name)
             if isinstance(library, Site):
                 lib = SiteLibrary(ROOT, library, {})
@@ -130,6 +142,11 @@ async def open_site(
             run = RunGuardState(f"run-{name}", mode, {fx.url}, pacer, hazards=final_hazards(lib.site))  # type: ignore[arg-type]
             driver = await stack.enter_async_context(DirectCdpDriver.launch(
                 run=run, allowlist=settings.relay_allowlist, bundle=helpers_bundle, shared_dir=settings.shared_dir))
+            if user is not None:  # the brain says yes; the user clicks Approve only if user == "approves"
+                def approver(decision: Any, fp: Any, run: RunGuardState = run) -> bool:
+                    if user == "approves":
+                        run.approvals.grant(fp)  # stands in for the side panel click
+                    return True
             guard = ServerGuard(guard_mode or mode, approver)  # type: ignore[arg-type]
             ex = Executor(driver, site=lib.site, origin=fx.url, run_id=run.run_id, guard=guard, pacer=pacer,
                           target_timeout_s=3.0, wait_timeout_s=6.0)

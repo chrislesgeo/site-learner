@@ -13,7 +13,7 @@ def test_config_command() -> None:
 
 
 def test_stubs_say_not_implemented() -> None:
-    for args in (["serve", "--dev"], ["build-skill", "rec_1"], ["validate", "example-shop.test"],
+    for args in (["build-skill", "rec_1"], ["validate", "example-shop.test"],
                  ["report", "example-shop.test"]):
         r = runner.invoke(app, args)
         assert r.exit_code == 1, args

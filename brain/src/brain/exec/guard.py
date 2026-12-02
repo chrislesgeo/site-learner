@@ -22,6 +22,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 Mode = Literal["validate", "run"]
+CONTAINER_TEXT_LENGTH = 60  # same as the page helpers
 
 # Exactly the list in SPEC §4.6. Changing it needs the human's yes.
 FINAL_RE = re.compile(
@@ -58,7 +59,9 @@ def classify(el: Mapping[str, Any] | None) -> GuardDecision:
     if not el or not el.get("found", True):
         return GuardDecision(False)
     reasons: list[str] = []
-    for what in ("name", "text"):
+    # A plain container's small print is not a label (ISSUES #24, approved 2026-12-02).
+    judge_text = el.get("actionable", True) or el.get("text_length", 0) <= CONTAINER_TEXT_LENGTH
+    for what in ("name", "text") if judge_text else ():
         m = FINAL_RE.search(el.get(what) or "")
         if m:
             reasons.append(f"{what} matches {m.group(0)!r}")

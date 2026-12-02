@@ -15,5 +15,7 @@ build/
 # node / extension
 node_modules/
 extension/dist/
+extension/dist-test/
 shared/page-helpers/dist/
 *.tsbuildinfo
+state/

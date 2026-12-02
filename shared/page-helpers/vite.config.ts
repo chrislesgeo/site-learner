@@ -8,8 +8,8 @@ const here = import.meta.dirname;
 // DirectCdpDriver. No runtime dependencies beyond what is bundled.
 export default defineConfig({
   build: {
-    outDir: resolve(here, "../../extension/dist"),
-    emptyOutDir: false,
+    outDir: resolve(here, "dist"), // the extension build copies it into extension/dist*/
+    emptyOutDir: true,
     minify: false,
     lib: {
       entry: resolve(here, "src/index.ts"),

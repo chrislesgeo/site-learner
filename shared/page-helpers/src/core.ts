@@ -389,6 +389,8 @@ export interface GuardInfo {
   editable: boolean;
   form: FormInfo | null;
   hazard: boolean;
+  actionable: boolean; // a control, a click handler, or a pointer cursor
+  text_length: number; // full length (text is cut at 200)
   final: boolean;
   final_reasons: string[];
 }
@@ -402,10 +404,16 @@ export function actionable(el: Element): Element {
   return el;
 }
 
+// Plain elements (no control, no handler, no pointer cursor) with more text than
+// this are containers: their small print ("you confirm that ...") is not a label.
+// Approved 2026-12-02 (ISSUES #24).
+export const CONTAINER_TEXT_LENGTH = 60;
+
 export function finalReasons(info: Omit<GuardInfo, "final" | "final_reasons">): string[] {
   const reasons: string[] = [];
+  const judgeText = info.actionable || info.text_length <= CONTAINER_TEXT_LENGTH;
   for (const [what, s] of [["name", info.name], ["text", info.text]] as const) {
-    const m = FINAL_RE.exec(s);
+    const m = judgeText ? FINAL_RE.exec(s) : null;
     if (m) reasons.push(`${what} matches "${m[0]}"`);
   }
   if (info.is_submit && info.form?.has_payment) reasons.push("submits a form with payment fields");
@@ -419,15 +427,22 @@ export function guardInfo(el: Element | null, hazards: Target[] = []): GuardInfo
     return {
       found: false, tag: null, role: null, name: "", text: "", testid: null, type: null, href: null,
       is_password: false, is_payment: false, is_submit: false, editable: false, form: null,
-      hazard: false, final: false, final_reasons: [],
+      hazard: false, actionable: false, text_length: 0, final: false, final_reasons: [],
     };
+  }
+  const fullText = textOf(el);
+  let pointer = false;
+  try {
+    pointer = getComputedStyle(el).cursor === "pointer";
+  } catch {
+    pointer = false;
   }
   const base = {
     found: true,
     tag: el.tagName.toLowerCase(),
     role: roleOf(el),
     name: nameOf(el),
-    text: textOf(el).slice(0, 200),
+    text: fullText.slice(0, 200),
     testid: testidOf(el),
     type: el instanceof HTMLInputElement || el instanceof HTMLButtonElement ? el.type : null,
     href: el instanceof HTMLAnchorElement && el.hasAttribute("href") ? el.href : null,
@@ -437,6 +452,8 @@ export function guardInfo(el: Element | null, hazards: Target[] = []): GuardInfo
     editable: isEditable(el),
     form: formInfo(formOf(el)),
     hazard: hazards.some((h) => matchesTarget(el, h)),
+    actionable: el.matches(ACTIONABLE) || pointer,
+    text_length: fullText.length,
   };
   const final_reasons = finalReasons(base);
   return { ...base, final: final_reasons.length > 0, final_reasons };

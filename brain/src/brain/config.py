@@ -132,8 +132,8 @@ class Settings:
 
     @property
     def helpers_bundle(self) -> Path:
-        """Page helpers, built by `pnpm -r build` (shared/page-helpers -> extension/dist)."""
-        return self.root / "extension" / "dist" / "page-helpers.js"
+        """Page helpers, built by `pnpm -r build` (copied into the extension by its build)."""
+        return self.root / "shared" / "page-helpers" / "dist" / "page-helpers.js"
 
     @property
     def sites_dir(self) -> Path:

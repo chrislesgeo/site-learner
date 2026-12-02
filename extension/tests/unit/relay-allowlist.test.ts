@@ -50,7 +50,7 @@ describe("relay allowlist", () => {
   it("puts the guards on the right commands", () => {
     expect(allow.commands["Input.dispatchMouseEvent"]?.checks).toContain("final_guard_on_mouse_pressed");
     expect(allow.commands["Input.dispatchKeyEvent"]?.checks).toContain("final_guard_on_enter_space");
-    expect(allow.commands["Input.insertText"]?.checks).toContain("not_password_field");
+    expect(allow.commands["Input.insertText"]?.checks).toContain("not_secret_field");
     for (const m of ["Page.navigate", "Page.reload", "Page.navigateToHistoryEntry"]) {
       expect(allow.commands[m]?.checks).toEqual(["origin_granted", "pacing"]);
     }
@@ -60,5 +60,14 @@ describe("relay allowlist", () => {
   it("describes every check it uses", () => {
     const used = new Set(Object.values(allow.commands).flatMap((c) => c.checks));
     expect([...used].sort()).toEqual(Object.keys(allow.check_descriptions).sort());
+  });
+});
+
+import { HELPER_NAMES } from "../../src/agent";
+
+describe("helper names", () => {
+  it("match the protocol's Helper.name enum", () => {
+    const protocol = JSON.parse(readFileSync(join(ROOT, "shared", "protocol.schema.json"), "utf8"));
+    expect([...HELPER_NAMES].sort()).toEqual([...protocol.$defs.Helper.properties.name.enum].sort());
   });
 });

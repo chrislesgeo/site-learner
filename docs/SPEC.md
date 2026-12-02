@@ -146,7 +146,10 @@ builders' browsers or on fixtures.
 ### 4.2 Connection and pairing
 - The user signs in on the brain's web page and gets a 6-digit code (5-minute TTL).
   They enter it in the side panel; the brain returns a device token, stored in
-  `chrome.storage.local`.
+  `chrome.storage.local`. The exchange is `POST /pair {code, device_id}` →
+  `{token}` (403 on a wrong or expired code); the brain stores only the token's
+  hash. Until deployment, `brain serve --dev` prints the codes instead of the
+  sign-in page.
 - The service worker opens `wss://<brain>/ws` and sends `auth {token}` as the
   first message (a browser WebSocket can't set headers).
 - It pings every 20 s. Since Chrome 116 that keeps the service worker alive.
@@ -176,7 +179,7 @@ parameters pass the method's check. Everything else returns
 | `Page.navigate`, `Page.reload`, `Page.navigateToHistoryEntry` | target URL's origin is granted for this run; pacing |
 | `Input.dispatchMouseEvent` | point inside viewport; `mousePressed` goes through the final-action guard |
 | `Input.dispatchKeyEvent` | Enter/Space go through the final-action guard |
-| `Input.insertText` | focused element is not a password field |
+| `Input.insertText` | focused element is not a password or payment field |
 | `DOM.getDocument` (depth ≤ 1), `DOM.scrollIntoViewIfNeeded`, `DOM.getContentQuads`, `DOM.focus` | – |
 | `Accessibility.queryAXTree`, `Accessibility.getPartialAXTree` | – |
 
@@ -227,7 +230,8 @@ accessible-name rules (e.g. `dom-accessibility-api`), so results match what
   page (e.g. "Button 'Place order' on example-shop.test/cart") next to the
   brain's summary, so a wrong summary from the brain can't hide what is being
   approved. In `validate` mode, final actions are always blocked.
-- **Password**: `Input.insertText` into a password field is rejected.
+- **Password and payment fields**: `Input.insertText` into a password or payment
+  field (card, CVV, expiry, bank account, IFSC, UPI) is rejected.
 - **Pacing**: ≥2 s between navigations (per `politeness`), one active run per
   browser, page budget per run.
 - **Kill switch**: STOP button and the debugging banner's Cancel both end the run.
@@ -274,6 +278,8 @@ Extension → brain:
 | `approval` | `run_id`, `fingerprint`, `decision` (approve / deny) |
 | `handoff_done` | `run_id`, `kind` |
 | `run_paused` | `run_id`, `reason` (`user_stop`, `banner_cancel`, `tab_closed`, `devtools_opened`, `off_origin`, `final_blocked`) |
+| `run_started` | `run_id` (reply to `run_start`: agent tab open, debugger attached) |
+| `run_refused` | `run_id`, `reason` (`origin_not_granted`, `forbidden_site`, `busy`, `attach_failed`, `bad_request`), `message?` |
 | `recording` | recording object (§7.3) |
 | `job_accept` | `job_ids[]` |
 
@@ -281,7 +287,7 @@ Brain → extension:
 
 | Message | Fields |
 |---|---|
-| `run_start` | `run_id`, `origin`, `mode` (`run` / `validate`), `site_status`, `title` |
+| `run_start` | `run_id`, `origin`, `mode` (`run` / `validate`), `site_status`, `title`, `hazards?` (final_button targets; only make the extension's guard stricter), `politeness?` (never below the extension's floor: 2 s, 30 pages) |
 | `cdp` | `id`, `run_id`, `method`, `params` |
 | `helper` | `id`, `run_id`, `name`, `args` |
 | `step` | `run_id`, `text` (plain-language step for the run view) |
@@ -322,7 +328,8 @@ class PageDriver(Protocol):
   visible match required (else try the next locator); scroll into view; click
   at the rect centre.
 - `wait` polls `pageState` / `resolve` with a timeout; navigation waits use
-  `Page.lifecycleEvent`.
+  `Page.frameNavigated` and `Page.loadEventFired` (lifecycle events need
+  `Page.setLifecycleEventsEnabled`, which the relay does not forward).
 - `verify.py` checks post-conditions independently: page type + assertions.
 - Server-side guard mirrors §4.6; in `run` mode it asks for approval through
   the side panel; in `validate` mode it blocks.
@@ -516,11 +523,11 @@ Build in order. Each phase ends with green offline tests and a commit.
   `Runtime.evaluate` from the executor.
 
 ### Phase 2: extension relay
-- [ ] Manifest (§4.1), pairing + ws + 20 s ping + reconnect (§4.2)
-- [ ] Agent tab group and debugger lifecycle (§4.3)
-- [ ] Relay with allowlist and parameter checks (§4.4); helper calls (§4.5)
-- [ ] Local guards and kill switch (§4.6); basic side panel (§4.7)
-- [ ] `RelayDriver` and ws hub in the brain
+- [x] Manifest (§4.1), pairing + ws + 20 s ping + reconnect (§4.2)
+- [x] Agent tab group and debugger lifecycle (§4.3)
+- [x] Relay with allowlist and parameter checks (§4.4); helper calls (§4.5)
+- [x] Local guards and kill switch (§4.6); basic side panel (§4.7)
+- [x] `RelayDriver` and ws hub in the brain
 - **Accept:** the Phase 1 executor suite passes **through the real extension**
   in Playwright e2e (headless, bundled Chromium). A test sends
   `Network.getAllCookies`, `Runtime.evaluate` and

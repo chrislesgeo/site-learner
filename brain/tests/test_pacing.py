@@ -6,7 +6,7 @@ from brain.exec.pacing import FakeClock, PageBudgetExceeded, Pacer, TooFast
 
 def pacer(**rules) -> tuple[Pacer, FakeClock]:
     clock = FakeClock()
-    return Pacer(PolitenessRules(**rules), clock=clock, sleep=clock.sleep), clock
+    return Pacer(PolitenessRules(**rules), clock=clock, sleep=clock.sleep, margin_s=0.0), clock
 
 
 async def test_waits_min_interval_between_navigations():
@@ -41,6 +41,15 @@ async def test_page_budget():
         await p.wait_slot()
     with pytest.raises(PageBudgetExceeded):
         p.check_navigation()
+
+
+async def test_waits_a_margin_past_the_interval():
+    clock = FakeClock()
+    p = Pacer(PolitenessRules(min_interval_s=2.0), clock=clock, sleep=clock.sleep)
+    p.note_navigation()
+    await p.wait_slot()
+    assert clock.sleeps == [pytest.approx(2.1)]
+    p.check_navigation()  # the relay's check passes after the wait
 
 
 async def test_backoff_doubles_up_to_the_cap_then_gives_up():

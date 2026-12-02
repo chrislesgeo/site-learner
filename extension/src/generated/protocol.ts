@@ -16,6 +16,8 @@ export type ExtensionMessage =
   | Approval
   | HandoffDone
   | RunPaused
+  | RunStarted
+  | RunRefused
   | RecordingUpload
   | JobAccept;
 export type Origin = string;
@@ -100,6 +102,22 @@ export interface RunPaused {
   run_id: RunId;
   reason: "user_stop" | "banner_cancel" | "tab_closed" | "devtools_opened" | "off_origin" | "final_blocked";
 }
+/**
+ * Reply to run_start: the agent tab is open and the debugger attached.
+ */
+export interface RunStarted {
+  type: "run_started";
+  run_id: RunId;
+}
+/**
+ * Reply to run_start when the extension won't start the run.
+ */
+export interface RunRefused {
+  type: "run_refused";
+  run_id: RunId;
+  reason: "origin_not_granted" | "forbidden_site" | "busy" | "attach_failed" | "bad_request";
+  message?: string;
+}
 export interface RecordingUpload {
   type: "recording";
   /**
@@ -118,6 +136,21 @@ export interface RunStart {
   mode: "run" | "validate";
   site_status: "allowed" | "unclear" | "forbidden";
   title: string;
+  /**
+   * The site's final_button targets: the extension's final-action guard adds them (it can only get stricter).
+   */
+  hazards?: {
+    role?: string | null;
+    name?: string | null;
+    alts?: string[];
+  }[];
+  /**
+   * The site's pacing. The extension never goes below its own floor (2 s, 30 pages).
+   */
+  politeness?: {
+    min_interval_s?: number;
+    max_pages_per_run?: number;
+  };
 }
 export interface Cdp {
   type: "cdp";

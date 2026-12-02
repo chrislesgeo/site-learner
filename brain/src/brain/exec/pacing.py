@@ -38,8 +38,12 @@ class Pacer:
         *,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        margin_s: float = 0.1,
     ) -> None:
         self.rules = rules
+        # Wait a little longer than the minimum: the extension checks the interval on
+        # its own clock, and timers can wake a few ms early.
+        self.margin_s = margin_s
         self.clock = clock
         self.sleep = sleep
         self.last_navigation: float | None = None
@@ -62,6 +66,7 @@ class Pacer:
         self._check_budget()
         wait = self._remaining()
         if wait > 0:
+            wait += self.margin_s
             self.waited_s += wait
             await self.sleep(wait)
 

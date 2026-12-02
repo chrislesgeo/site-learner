@@ -112,6 +112,18 @@ class RunPaused(_Strict):
     reason: Literal["user_stop", "banner_cancel", "tab_closed", "devtools_opened", "off_origin", "final_blocked"]
 
 
+class RunStarted(_Strict):
+    type: Literal["run_started"]
+    run_id: RunId
+
+
+class RunRefused(_Strict):
+    type: Literal["run_refused"]
+    run_id: RunId
+    reason: Literal["origin_not_granted", "forbidden_site", "busy", "attach_failed", "bad_request"]
+    message: str | None = None
+
+
 class RecordingUpload(_Strict):
     type: Literal["recording"]
     recording: dict[str, Any]  # validated as skills.schema.Recording on receipt
@@ -124,12 +136,23 @@ class JobAccept(_Strict):
 
 ExtensionMessage = Annotated[
     Auth | Hello | Ping | CdpResult | CdpEvent | HelperResult | UserTask | Approval
-    | HandoffDone | RunPaused | RecordingUpload | JobAccept,
+    | HandoffDone | RunPaused | RunStarted | RunRefused | RecordingUpload | JobAccept,
     Field(discriminator="type"),
 ]
 
 
 # ---- brain -> extension ----------------------------------------------------
+
+
+class HazardTarget(_Strict):
+    role: str | None = None
+    name: str | None = None
+    alts: list[NonEmpty] | None = None
+
+
+class RunPoliteness(_Strict):
+    min_interval_s: Annotated[float, Field(ge=0)] | None = None
+    max_pages_per_run: Annotated[int, Field(ge=1)] | None = None
 
 
 class RunStart(_Strict):
@@ -139,6 +162,8 @@ class RunStart(_Strict):
     mode: Literal["run", "validate"]
     site_status: Literal["allowed", "unclear", "forbidden"]
     title: str
+    hazards: list[HazardTarget] | None = None
+    politeness: RunPoliteness | None = None
 
 
 class Cdp(_Strict):

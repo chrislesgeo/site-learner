@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "site-learner",
+  "version": "0.1.0",
+  "minimum_chrome_version": "116",
+  "permissions": ["debugger", "tabs", "tabGroups", "storage", "sidePanel", "scripting"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "sw.js", "type": "module" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "action": { "default_title": "site-learner" }
+}

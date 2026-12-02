@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>site-learner</title>
+<link rel="stylesheet" href="./src/sidepanel.css">
+</head>
+<body>
+<header>
+  <h1>site-learner</h1>
+  <span id="conn" class="pill" data-testid="connection">…</span>
+</header>
+
+<section id="pairing" hidden>
+  <h2>Pair with the brain</h2>
+  <p>Enter the 6-digit code the brain shows.</p>
+  <form id="pair-form">
+    <label for="code">Pairing code</label>
+    <input id="code" name="code" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required>
+    <button type="submit">Pair</button>
+  </form>
+</section>
+
+<section id="run" hidden>
+  <h2 id="run-title" data-testid="run-title"></h2>
+  <p class="meta"><span id="run-origin"></span> · <span id="run-mode"></span> · <span id="run-status" data-testid="run-status"></span></p>
+  <button id="stop" class="danger" type="button" data-testid="stop">STOP</button>
+
+  <div id="approval" class="card" hidden data-testid="approval-card">
+    <h3>Approve this action?</h3>
+    <p id="approval-summary" class="summary"></p>
+    <dl>
+      <dt>What the page shows</dt><dd id="approval-what"></dd>
+      <dt>Where</dt><dd id="approval-where"></dd>
+    </dl>
+    <p id="approval-mismatch" class="warn" hidden>The agent tab is not on this page: approval is not possible.</p>
+    <div class="row">
+      <button id="approve" type="button" data-testid="approve">Approve</button>
+      <button id="deny" type="button" data-testid="deny">Deny</button>
+    </div>
+  </div>
+
+  <div id="handoff" class="card" hidden data-testid="handoff-card">
+    <h3 id="handoff-title"></h3>
+    <p id="handoff-text"></p>
+    <button id="handoff-done" type="button">Continue</button>
+  </div>
+
+  <ol id="steps" data-testid="steps"></ol>
+</section>
+
+<section id="sites">
+  <h2>Site access</h2>
+  <p>The agent works only on sites you grant here, and only in its own tab.</p>
+  <ul id="granted" data-testid="granted"></ul>
+  <form id="grant-form">
+    <label for="grant-origin">Site</label>
+    <input id="grant-origin" placeholder="https://www.example.com" required>
+    <button type="submit">Grant</button>
+  </form>
+</section>
+
+<section id="privacy">
+  <h2>What leaves your browser</h2>
+  <p>During a run: what the agent reads in its own tab (element names, extracted text) and that tab's URLs.
+  Never cookies, storage, other tabs or screenshots.</p>
+</section>
+
+<p id="error" class="warn" role="alert" hidden></p>
+<footer><button id="unpair" type="button" class="link" hidden>Unpair this browser</button></footer>
+<script type="module" src="./src/sidepanel.ts"></script>
+</body>
+</html>

@@ -22,13 +22,14 @@ through (and the relay still wants its own approval token).
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 
-from brain.drivers.gate import DriverError, FinalActionBlocked, PacingRefused, RunPaused, origin_of
+from brain.drivers.gate import DriverError, FinalActionBlocked, OutsideViewport, PacingRefused, RunPaused, origin_of
 from brain.exec.guard import Fingerprint, FinalActionStopped, ServerGuard, refuses_typing
 from brain.exec.pacing import Pacer, PageBudgetExceeded
 from brain.exec.params import ParamError, Unbound, bind, fill, fill_obj, fill_url, placeholders_in
@@ -50,6 +51,8 @@ def trace_url(url: str) -> str:
     q = urlencode([(k, "*") for k, _ in parse_qsl(u.query, keep_blank_values=True)], safe="*")
     return (u.path or "/") + (f"?{q}" if q else "")
 
+
+log = logging.getLogger(__name__)
 
 HANDOFFS = frozenset({"challenge", "login", "payment", "dialog", "off_origin"})
 NAV_KEYS = frozenset({"Enter", "Space"})
@@ -117,9 +120,19 @@ class SkillResult:
         return self.status in HANDOFFS
 
 
+async def _first_then(it: Any, then: Any) -> Any:
+    """The next item of `it`, then `then()` once it is used up."""
+    nxt = next(it, None)
+    return nxt if nxt is not None else await then()
+
+
 def _identity(el: dict[str, Any]) -> tuple[str | None, str, str | None]:
     """(role, name, tag) of a resolve match or a focusInfo result."""
     return el.get("role"), el.get("name") or "", el.get("tag")
+
+
+class SiteForbidden(Exception):
+    """Hard rule 8: the site's terms forbid automation; it is never supported."""
 
 
 class _Stop(Exception):
@@ -158,7 +171,12 @@ class Executor:
         verify_timeout_s: float = 6.0,
         fast_path_verify_timeout_s: float = 3.0,
         poll_s: float = 0.15,
+        allow_forbidden: str | None = None,
     ) -> None:
+        if site.automation.status == "forbidden":
+            if not allow_forbidden:
+                raise SiteForbidden(f"{site.domain}: the site's terms forbid automation (hard rule 8)")
+            log.warning("running on forbidden site %s: override %r", site.domain, allow_forbidden)
         self.driver = driver
         self.site = site
         self.origin = origin.rstrip("/")
@@ -333,28 +351,49 @@ class Executor:
             await self.pacer.wait_slot()
             await go()
 
+    async def _click_located(self, locate: Any, check: Any, *, pace: bool) -> _Match | None:
+        """Locate, hit-test, check, click at the centre. If the relay finds the point
+        outside the viewport (the page moved: Chrome's debugging banner appears a
+        moment after attach), locate again and retry once."""
+        for attempt in (0, 1):
+            m = await locate()
+            if m is None:
+                return None
+            x, y = m.center
+            hit = await self.driver.helper("hitTest", x=x, y=y, hazards=self._hazards)
+            await check(m, hit)
+            if pace:
+                await self.pacer.wait_slot()
+            try:
+                await self.driver.click(x, y)
+                return m
+            except OutsideViewport:
+                if attempt:
+                    raise
+                await asyncio.sleep(self.poll_s)
+        return None  # pragma: no cover
+
     async def _click(self, target: dict[str, Any], t: StepTrace) -> None:
-        m = await self._actionable(target, t)
-        x, y = m.center
-        hit = await self.driver.helper("hitTest", x=x, y=y, hazards=self._hazards)
-        href = hit.get("href") or ""
-        if href.startswith(("http:", "https:")) and origin_of(href) not in self.granted:
-            raise _Stop("off_origin", f"the link leads to {origin_of(href)}, which is not granted")
-        await self.guard.check(hit, await self._fingerprint(hit))
-        await self._mark_action()
-        await self.pacer.wait_slot()
-        await self.driver.click(x, y)
+        async def check(m: _Match, hit: dict[str, Any]) -> None:
+            href = hit.get("href") or ""
+            if href.startswith(("http:", "https:")) and origin_of(href) not in self.granted:
+                raise _Stop("off_origin", f"the link leads to {origin_of(href)}, which is not granted")
+            await self.guard.check(hit, await self._fingerprint(hit))
+            await self._mark_action()
+
+        await self._click_located(lambda: self._actionable(target, t), check, pace=True)
 
     async def _final_click(self, target: dict[str, Any], t: StepTrace, res: SkillResult) -> None:
-        m = await self._actionable(target, t)
-        x, y = m.center
-        hit = await self.driver.helper("hitTest", x=x, y=y, hazards=self._hazards)
-        fp = await self._fingerprint(hit)
-        res.fingerprint = fp
-        await self.guard.check(hit, fp, also_final="final_target of a final skill")
-        await self.pacer.wait_slot()
-        before = (self.driver.navigations, await self.driver.current_url())
-        await self.driver.click(x, y)
+        before: tuple[int, str] = (0, "")
+
+        async def check(m: _Match, hit: dict[str, Any]) -> None:
+            nonlocal before
+            fp = await self._fingerprint(hit)
+            res.fingerprint = fp
+            await self.guard.check(hit, fp, also_final="final_target of a final skill")
+            before = (self.driver.navigations, await self.driver.current_url())
+
+        await self._click_located(lambda: self._actionable(target, t), check, pace=True)
         # report the outcome, not the click: wait for the page to react
         deadline = time.monotonic() + self.wait_timeout_s
         while (self.driver.navigations, await self.driver.current_url()) == before and not self.driver.paused:
@@ -380,10 +419,13 @@ class Executor:
         why = refuses_typing(m.info)
         if why:
             raise _Stop("failed", f"refusing to type into a {why} (hard rule 5)")
-        x, y = m.center
-        hit = await self.driver.helper("hitTest", x=x, y=y, hazards=self._hazards)
-        await self.guard.check(hit, await self._fingerprint(hit))
-        await self.driver.click(x, y)  # focus the field
+
+        async def check(_m: _Match, hit: dict[str, Any]) -> None:
+            await self.guard.check(hit, await self._fingerprint(hit))
+
+        located = iter([m])
+        await self._click_located(  # focus the field (re-locate only if the first click was refused)
+            lambda: _first_then(located, lambda: self._actionable(target, t)), check, pace=False)
         fi = await self.driver.helper("focusInfo", hazards=self._hazards)
         why = refuses_typing(fi)
         if why:
@@ -416,10 +458,13 @@ class Executor:
             m = await self._actionable(target, t)
             if not m.info.get("editable"):
                 raise _Stop("failed", "a press target must be a field (clicking it to focus would activate it)")
-            x, y = m.center
-            hit = await self.driver.helper("hitTest", x=x, y=y, hazards=self._hazards)
-            await self.guard.check(hit, await self._fingerprint(hit))
-            await self.driver.click(x, y)
+
+            async def check(_m: _Match, hit: dict[str, Any]) -> None:
+                await self.guard.check(hit, await self._fingerprint(hit))
+
+            located = iter([m])
+            await self._click_located(lambda: _first_then(located, lambda: self._actionable(target, t)), check,
+                                      pace=False)
             self._focused = _identity(m.info)
         fi = await self.driver.helper("focusInfo", hazards=self._hazards)
         if self._focused is not None:
@@ -552,14 +597,17 @@ class Executor:
             if h.kind != "cookie_banner":
                 continue
             target = dump(h.dismiss.target)  # type: ignore[union-attr]
-            m = await self._unique_visible(target)
-            if m is None or not m.info["in_viewport"]:
+
+            async def locate(target: dict[str, Any] = target) -> _Match | None:
+                m = await self._unique_visible(target)
+                return m if m is not None and m.info["in_viewport"] else None
+
+            async def check(_m: _Match, hit: dict[str, Any]) -> None:
+                await self.guard.check(hit, await self._fingerprint(hit))
+
+            m = await self._click_located(locate, check, pace=True)
+            if m is None:
                 continue
-            x, y = m.center
-            hit = await self.driver.helper("hitTest", x=x, y=y, hazards=self._hazards)
-            await self.guard.check(hit, await self._fingerprint(hit))
-            await self.pacer.wait_slot()
-            await self.driver.click(x, y)
             deadline = time.monotonic() + self.target_timeout_s
             while await self._unique_visible(target) is not None and time.monotonic() < deadline:
                 await asyncio.sleep(self.poll_s)
@@ -587,4 +635,4 @@ class Executor:
         return {"off_origin": "off_origin", "dialog": "dialog"}.get(reason or "", "failed")  # type: ignore[return-value]
 
 
-__all__ = ["Executor", "ExecDriver", "SkillResult", "StepTrace", "Status", "HANDOFFS", "fill"]
+__all__ = ["Executor", "ExecDriver", "SiteForbidden", "SkillResult", "StepTrace", "Status", "HANDOFFS", "fill"]

@@ -6,7 +6,7 @@ import pytest
 
 from brain.config import PolitenessRules
 from brain.drivers.gate import (
-    CHECKS, FinalActionBlocked, NotAllowed, OriginNotGranted, OutsideViewport, PacingRefused, PasswordField,
+    CHECKS, FinalActionBlocked, NotAllowed, OriginNotGranted, OutsideViewport, PacingRefused, PasswordField, PaymentField,
     RelayGate, RunGuardState,
 )
 from brain.exec.guard import Fingerprint
@@ -161,11 +161,14 @@ async def test_other_keys_pass(gate, page):
     await gate.check("Input.dispatchKeyEvent", {"type": "keyDown", "key": "a", "text": "a"}, page)
 
 
-async def test_insert_text_refused_in_password_fields(gate, page):
+async def test_insert_text_refused_in_password_and_payment_fields(gate, page):
     await gate.check("Input.insertText", {"text": "shoes"}, page)
     page.focus = {"found": True, "is_password": True}
     with pytest.raises(PasswordField):
         await gate.check("Input.insertText", {"text": "hunter2"}, page)
+    page.focus = {"found": True, "is_password": False, "is_payment": True}
+    with pytest.raises(PaymentField):
+        await gate.check("Input.insertText", {"text": "4111111111111111"}, page)
 
 
 async def test_get_document_depth(gate, page):

@@ -47,6 +47,10 @@ class PasswordField(NotAllowed):
     code = "password_field"
 
 
+class PaymentField(NotAllowed):
+    code = "payment_field"
+
+
 class FinalActionBlocked(NotAllowed):
     code = "final_action_blocked"
 
@@ -218,10 +222,12 @@ async def _final_guard_on_enter_space(gate: RelayGate, method: str, params: dict
     await gate._final_guard(target, page, "Enter" if enter else "Space")
 
 
-async def _not_password_field(gate: RelayGate, method: str, params: dict[str, Any], page: GatePage) -> None:
+async def _not_secret_field(gate: RelayGate, method: str, params: dict[str, Any], page: GatePage) -> None:
     fi = await page.focus_info()
     if fi.get("is_password"):
         raise PasswordField("refusing to type into a password field")
+    if fi.get("is_payment"):
+        raise PaymentField("refusing to type into a payment field")
 
 
 async def _depth_at_most_1(gate: RelayGate, method: str, params: dict[str, Any], page: GatePage) -> None:
@@ -236,6 +242,6 @@ CHECKS: dict[str, Check] = {
     "point_in_viewport": _point_in_viewport,
     "final_guard_on_mouse_pressed": _final_guard_on_mouse_pressed,
     "final_guard_on_enter_space": _final_guard_on_enter_space,
-    "not_password_field": _not_password_field,
+    "not_secret_field": _not_secret_field,
     "depth_at_most_1": _depth_at_most_1,
 }

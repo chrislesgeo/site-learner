@@ -41,6 +41,8 @@
         {"$ref": "#/$defs/Approval"},
         {"$ref": "#/$defs/HandoffDone"},
         {"$ref": "#/$defs/RunPaused"},
+        {"$ref": "#/$defs/RunStarted"},
+        {"$ref": "#/$defs/RunRefused"},
         {"$ref": "#/$defs/RecordingUpload"},
         {"$ref": "#/$defs/JobAccept"}
       ]
@@ -131,6 +133,21 @@
         "reason": {"enum": ["user_stop", "banner_cancel", "tab_closed", "devtools_opened", "off_origin", "final_blocked"]}
       }
     },
+    "RunStarted": {
+      "description": "Reply to run_start: the agent tab is open and the debugger attached.",
+      "type": "object", "additionalProperties": false, "required": ["type", "run_id"],
+      "properties": {"type": {"const": "run_started"}, "run_id": {"$ref": "#/$defs/RunId"}}
+    },
+    "RunRefused": {
+      "description": "Reply to run_start when the extension won't start the run.",
+      "type": "object", "additionalProperties": false, "required": ["type", "run_id", "reason"],
+      "properties": {
+        "type": {"const": "run_refused"},
+        "run_id": {"$ref": "#/$defs/RunId"},
+        "reason": {"enum": ["origin_not_granted", "forbidden_site", "busy", "attach_failed", "bad_request"]},
+        "message": {"type": "string"}
+      }
+    },
     "RecordingUpload": {
       "type": "object", "additionalProperties": false, "required": ["type", "recording"],
       "properties": {
@@ -166,7 +183,27 @@
         "origin": {"$ref": "#/$defs/Origin"},
         "mode": {"enum": ["run", "validate"]},
         "site_status": {"enum": ["allowed", "unclear", "forbidden"]},
-        "title": {"type": "string"}
+        "title": {"type": "string"},
+        "hazards": {
+          "description": "The site's final_button targets: the extension's final-action guard adds them (it can only get stricter).",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "role": {"type": ["string", "null"]},
+              "name": {"type": ["string", "null"]},
+              "alts": {"type": "array", "items": {"type": "string", "minLength": 1}}
+            }
+          }
+        },
+        "politeness": {
+          "description": "The site's pacing. The extension never goes below its own floor (2 s, 30 pages).",
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "min_interval_s": {"type": "number", "minimum": 0},
+            "max_pages_per_run": {"type": "integer", "minimum": 1}
+          }
+        }
       }
     },
     "Cdp": {

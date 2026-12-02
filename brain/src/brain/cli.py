@@ -20,9 +20,33 @@ def _not_yet(cmd: str, phase: int) -> None:
 
 
 @app.command()
-def serve(dev: bool = typer.Option(False, "--dev", help="Development mode.")) -> None:
-    """Run the WebSocket hub on :8787 (phase 2)."""
-    _not_yet("serve", 2)
+def serve(
+    dev: bool = typer.Option(False, "--dev", help="Development mode: pairing codes printed here."),
+    host: str = typer.Option("127.0.0.1", help="Address to listen on."),
+    port: int = typer.Option(8787, help="Port for HTTP (/pair) and the WebSocket hub (/ws)."),
+) -> None:
+    """Run the WebSocket hub the extension connects to."""
+    if not dev:
+        typer.echo("serve: only --dev is supported for now (pairing by sign-in comes with deployment)")
+        raise typer.Exit(1)
+    import asyncio
+
+    import uvicorn
+
+    from brain.api.devices import CODE_TTL_S, DeviceStore
+    from brain.api.hub import Hub
+    from brain.config import project_root
+
+    hub = Hub(DeviceStore(project_root() / "state" / "devices.json"))
+
+    async def main() -> None:
+        server = uvicorn.Server(uvicorn.Config(hub.app, host=host, port=port, log_level="info"))
+        task = asyncio.create_task(server.serve())
+        while not task.done():
+            typer.echo(f"pairing code (valid {CODE_TTL_S // 60} min): {hub.devices.new_code()}")
+            await asyncio.wait({task}, timeout=CODE_TTL_S)
+
+    asyncio.run(main())
 
 
 @app.command("build-skill")

@@ -85,3 +85,14 @@ async def test_also_final_marks_any_element_final():
 def test_fingerprint_from_element():
     fp = Fingerprint.for_element("r9", "http://shop.test:8080/cart?x=1", {"role": "button", "name": "Place order"})
     assert fp == Fingerprint("r9", "http://shop.test:8080", "/cart", "button", "Place order")
+
+
+def test_container_small_print_is_not_a_label():
+    small_print = "Log in for the best experience. By continuing, you confirm that you are above 18 years of age"
+    assert not classify({"found": True, "name": "", "text": small_print, "actionable": False,
+                         "text_length": len(small_print)}).final
+    assert classify({"found": True, "name": "", "text": "Place order", "actionable": False, "text_length": 11}).final
+    assert classify({"found": True, "name": small_print, "text": small_print, "actionable": True,
+                     "text_length": len(small_print)}).final
+    # hazards and form rules don't depend on it
+    assert classify({"found": True, "text": small_print, "actionable": False, "text_length": 99, "hazard": True}).final

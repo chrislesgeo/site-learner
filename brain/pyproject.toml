@@ -38,5 +38,6 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
     "live: touches a real website or the real Anthropic API (skipped by default)",
+    "slow: takes minutes (the 5-minute service worker test); run with -m slow",
 ]
-addopts = "-m 'not live'"
+addopts = "-m 'not live and not slow'"

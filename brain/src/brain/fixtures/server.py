@@ -361,14 +361,19 @@ def _make_handler(site: str, state: SiteState) -> type[BaseHTTPRequestHandler]:
                 self._not_found()
 
         def _forced_failure(self) -> bool:
-            if not state.fail_next:
+            if not state.fail_next or self._is_favicon():
                 return False
             code = state.fail_next.pop(0)
             self._send(f"<!doctype html><title>{code}</title><h1>Error {code}</h1>", code,
                        headers={"Retry-After": "0"})
             return True
 
+        def _is_favicon(self) -> bool:
+            return urlsplit(self.path).path == "/favicon.ico"
+
         def _count(self) -> None:
+            if self._is_favicon():  # browsers ask for it on their own; it isn't a page view
+                return
             state.requests += 1
             state.paths.append(f"{self.command} {self.path}")
 

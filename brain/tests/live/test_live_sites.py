@@ -59,7 +59,8 @@ async def test_live_site(domain: str) -> None:
                                       shared_dir=settings.shared_dir, headless=False) as d:
         ex = Executor(d, site=lib.site, origin=origin, run_id=run.run_id, guard=ServerGuard("validate"), pacer=pacer,
                       target_timeout_s=8.0, wait_timeout_s=15.0, verify_timeout_s=10.0,
-                      fast_path_verify_timeout_s=8.0, poll_s=0.3)
+                      fast_path_verify_timeout_s=8.0, poll_s=0.3,
+                      allow_forbidden="owner waived hard rule 8 for the 2026-12-02 read-only live test")
         try:
             search = lib.skill("search_products")
             params = QUERIES.get(domain, {"query": "running shoes"})

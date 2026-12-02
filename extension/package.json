@@ -4,12 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit",
-    "test": "vitest run"
+    "build": "tsc --noEmit && vite build && vite build --mode test",
+    "test": "vitest run",
+    "e2e": "pnpm build && cd ../brain && uv run pytest tests/e2e -m \"not live\""
   },
   "devDependencies": {
     "@site-learner/page-helpers": "workspace:*",
+    "@types/chrome": "^0.3.9",
     "typescript": "^7.0.2",
+    "vite": "^8.4.1",
     "vitest": "^5.1.2"
   }
 }

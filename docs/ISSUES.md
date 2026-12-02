@@ -1,7 +1,6 @@
 # Open issues
 
-Status as of 2026-12-02, after Phase 1 (page helpers, DirectCdpDriver,
-executor) and a first live test on six Indian sites. Old-design issues that no longer apply (robots.txt wildcard
+Status as of 2026-12-02, after Phase 2 (extension relay, ws hub, RelayDriver). Old-design issues that no longer apply (robots.txt wildcard
 parsing, Lightpanda routing, the Chromium route guard, the 0.3 s click grace,
 storage-state logins) were dropped with the code they were about; they are in
 git history at `7a0e0f8`.
@@ -55,32 +54,6 @@ choice SPEC doesn't settle: CLAUDE.md says the human decides.
 - **Fix (Phase 2):** for same-origin `target=_blank` links, navigate the agent
   tab to the `href` instead of clicking. **Needs a yes** (changes how clicks work).
 
-### 5. `Page.lifecycleEvent` can't be switched on through the relay
-- **What:** SPEC §6.2 says navigation waits use `Page.lifecycleEvent`, but
-  Chrome only sends it after `Page.setLifecycleEventsEnabled`, which is not on
-  the allowlist.
-- **Now:** waits use `Page.frameNavigated` + `Page.loadEventFired` + polling
-  `pageState`, which covers the fixtures.
-- **Fix:** either add `Page.setLifecycleEventsEnabled` to the allowlist, or
-  change §6.2 to say what we do now. **Needs a yes** (allowlist / SPEC).
-
-### 6. Payment fields: the extension refuses only passwords
-- **What:** hard rule 5 says never type card or bank numbers. The relay check
-  `not_password_field` (§4.4) only covers passwords. The brain's executor also
-  refuses payment fields, but a compromised brain could skip that.
-- **Fix:** widen the relay check to payment fields as well, using the helpers'
-  payment-field test (next item). **Needs a yes** (allowlist check).
-
-### 7. What counts as a payment field
-- **What:** the guard treats "a submit in a form with payment fields" as final
-  (§4.6), and `setSelect` refuses in such forms. SPEC doesn't define a payment
-  field. Phase 1 uses: `autocomplete` starting `cc-`, or a `name`/`id`
-  matching card, cvc/cvv/csc, iban, ifsc, account number, routing, expiry,
-  security code, or upi.
-- **Why it matters:** it only makes the guard stricter, but the guard changes
-  only with the human's yes, and the list will need Indian bank/UPI forms.
-- **Fix:** confirm the list. **Needs a yes.**
-
 ### 8. Final skills: what `post` describes
 - **What:** SPEC says a final skill is "validated up to `final_target`, never
   past". Phase 1 reads `post` as the page *before* the final action (the cart
@@ -89,13 +62,6 @@ choice SPEC doesn't settle: CLAUDE.md says the human decides.
   reports `ok`; nothing checks the page after the order.
 - **Fix:** confirm this reading, or add an optional `after_final` check for
   run mode. **Needs a yes** (design choice not in SPEC).
-
-### 9. A JS dialog blocks `Input.*` commands
-- **What:** while `confirm()` is open, Chrome doesn't answer the
-  `Input.dispatchMouseEvent` that opened it. DirectCdpDriver races each input
-  command against `Page.javascriptDialogOpening` and pauses the run.
-- **Fix (Phase 2):** the extension relay needs the same race, or a delete
-  button would hang the run instead of handing the dialog to the user.
 
 ### 10. `AnthropicClient` has never run against the real API
 - **What:** tests use `FakeClient` only. The builder role sends
@@ -108,6 +74,19 @@ choice SPEC doesn't settle: CLAUDE.md says the human decides.
   old checker was dropped.
 - **Fix:** the later cloud runner for `cloud_ok` sites (§14) does crawl, so it
   needs an RFC 9309 matcher (`*`, `$`, longest match). Add it with that runner.
+
+### 31. The shipping build still points at a local brain
+- **What:** `extension/dist` talks to `http://127.0.0.1:8787` (dev). The real
+  brain URL (wss, Indian region) and the sign-in pairing page come with
+  deployment.
+- **Fix:** set `__BRAIN_URL__` for a release build when the brain is hosted.
+
+### 32. Banner Cancel and DevTools are not covered by e2e
+- **What:** the kill switch maps `canceled_by_user` → `banner_cancel` and
+  `replaced_with_devtools` → `devtools_opened`, but headless Chromium has no
+  infobar to click and the tests can't open DevTools. STOP and closing the tab
+  are tested.
+- **Fix:** a manual check in a headed test profile (not a real one) before release.
 
 ---
 
@@ -151,22 +130,21 @@ choice SPEC doesn't settle: CLAUDE.md says the human decides.
 Hard rule 8 was waived by the owner for this one read-only test; the sites'
 terms were not checked (Myntra's forbid automation). `sites/*/site.json` say so.
 
-21. **High: hard rule 8 is enforced only by static checks.** The executor and
-    the driver run skills on `forbidden` sites without complaint. Before any
-    further live use: refuse to run on `forbidden` sites in code (with an
-    explicit, logged override for tests like this one), and do the terms checks.
+21. **High: terms checks for the live-test sites.** `sites/*/site.json` record
+    `unclear` (terms not checked) except Myntra (`forbidden`). Do the checks
+    before any further live use. (Refusing `forbidden` sites in code: done.)
 22. **High: new-tab links block open_item on 2–3 of 6 sites** (Myntra,
     BigBasket, likely Nykaa). This is #4 for real; it needs the decision there.
-23. **Medium: popups take focus.** Flipkart's login popup can grab focus between
-    focusing the search box and typing. The executor now checks focus before
-    typing, after typing and before Enter, and retries a fill once after
-    dismissing declared overlays. A race remains: text can land in the wrong
-    field between a check and the keystroke; Enter is never pressed then.
-24. **Medium: the guard classifies non-interactive containers by their whole
-    text.** Clicking where an overlay `div` sits was blocked because the popup's
-    small print contains "confirm". Safe direction, but it will block ordinary
-    clicks on real sites. Limiting text matching to actionable elements is a
-    guard change. **Needs a yes.**
+23. **High: popups take focus, and a race remains.** Flipkart's login popup can
+    grab focus between focusing the search box and typing. The executor checks
+    focus before typing, after typing and before Enter, and retries a fill once
+    after dismissing declared overlays. But focus can still move in the
+    milliseconds between the last check and the key event (the fixture test
+    sees it about 1 run in 15): text, or Enter, then lands in the popup's field.
+    On a phone/OTP login form that Enter would request an OTP. **Fix (needs a
+    yes, it's a new relay check):** let `Input.insertText` / `Input.dispatchKeyEvent`
+    carry the element the brain expects to be focused, and have the extension
+    check it at the moment it forwards the key.
 25. **Medium: phone + OTP login forms are not detected as login pages**
     (`login_form` needs a password field). Indian sites mostly log in by phone/OTP.
     Detect OTP/phone login forms too (hard rule 5 hand-off).
@@ -184,6 +162,32 @@ terms were not checked (Myntra's forbid automation). `sites/*/site.json` say so.
     "Access Denied" (403); Swiggy refused at the network level (403). Counted as
     challenges, no skills written. `pageState` now flags "Access Denied" pages
     and the executor treats a 403 with no known page type as a challenge.
+
+---
+
+## Resolved in Phase 2
+
+- **`Page.lifecycleEvent`** (was #5): SPEC §6.2 now says waits use
+  `Page.frameNavigated` / `Page.loadEventFired` (approved 2026-12-02).
+- **Payment fields at the relay** (was #6): the relay check is now
+  `not_secret_field`: password *or* payment field (approved 2026-12-02).
+- **What counts as a payment field** (was #7): the list in
+  `shared/page-helpers/src/core.ts` (`cc-*` autocomplete; card, CVV/CSC, IBAN,
+  IFSC, account number, routing, expiry, security code, UPI) was accepted with 6.
+- **Dialogs block `Input.*`** (was #9): the extension races input commands
+  against `Page.javascriptDialogOpening`, like DirectCdpDriver.
+- **Hard rule 8 in code** (was #21): the executor refuses `forbidden` sites
+  (`allow_forbidden=<reason>` overrides, logged); the extension refuses
+  `site_status: forbidden` and keeps its own blocklist (Myntra).
+- **Container small print** (was #24): name/text matching applies only to
+  clickable elements (a control, a click handler, a pointer cursor) or plain
+  elements with at most 60 characters of text (approved 2026-12-02).
+- **The debugging banner moves the page:** Chrome's "started debugging" bar
+  appears a moment after attach and shrinks the viewport; a click located just
+  before it is refused as outside the viewport. The executor re-locates and
+  retries such a click once.
+- **Pacing on two clocks:** the brain waits 0.1 s past the minimum interval, so
+  the extension's own check never sees 1.99 s.
 
 ---
 

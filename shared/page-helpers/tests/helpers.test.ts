@@ -302,3 +302,37 @@ describe("pageState", () => {
     expect(call("pageState", {}).http_status).toBeNull();
   });
 });
+
+describe("final-action guard: containers vs controls (ISSUES #24)", () => {
+  const hitEl = (el: Element | null) => {
+    pointAt(el);
+    return call("hitTest", { x: 1, y: 1 });
+  };
+
+  it("a popup's small print is not a final label", () => {
+    document.body.innerHTML = `<div id="pop">Login. Get access to your Orders and Wishlist.
+      Enter your phone number to continue. By continuing, you confirm that you are above 18 years of age.</div>`;
+    const h = hitEl(document.getElementById("pop"));
+    expect(h.actionable).toBe(false);
+    expect(h.final).toBe(false);
+  });
+
+  it("a short plain element saying Place order is still final", () => {
+    document.body.innerHTML = '<div id="b">Place order</div>';
+    expect(hitEl(document.getElementById("b")).final).toBe(true);
+  });
+
+  it("a long label on a real control is still judged", () => {
+    document.body.innerHTML = `<button id="b">Confirm and continue to the next step of your purchase,
+      including delivery options and gift wrapping choices</button>`;
+    const h = hitEl(document.getElementById("b"));
+    expect(h.actionable).toBe(true);
+    expect(h.final).toBe(true);
+  });
+
+  it("a plain element with a pointer cursor counts as clickable", () => {
+    document.body.innerHTML = `<div id="b" style="cursor: pointer">Confirm your details below: name, address,
+      phone and delivery instructions for this order</div>`;
+    expect(hitEl(document.getElementById("b")).final).toBe(true);
+  });
+});
