@@ -158,10 +158,18 @@ terms were not checked (Myntra's forbid automation). `sites/*/site.json` say so.
 29. **Low: list fields must read what the locator later matches.** Nykaa titles
     from image `alt` don't match the visible text; Amazon's first title link was
     the "Sponsored" label. Builders should read visible titles.
-30. **Blocked sites:** Meesho and Ajio answered the home page with an Akamai
-    "Access Denied" (403); Swiggy refused at the network level (403). Counted as
-    challenges, no skills written. `pageState` now flags "Access Denied" pages
-    and the executor treats a 403 with no known page type as a challenge.
+30. **Blocked sites:** under Playwright's bundled Chromium, Meesho and Ajio
+    answered the home page with an Akamai "Access Denied" (403); Swiggy refused
+    at the network level (403). `pageState` now flags "Access Denied" pages and
+    the executor treats a 403 with no known page type as a challenge.
+    **Second live test (2026-12-02, real Chrome + the extension, same home
+    connection):** all three served their real home page (200, no challenge).
+    So the block was about the automated browser, not the network: the pivot's
+    premise holds for these sites. One visit each, home page only: a small sample.
+    Amazon, Flipkart, BigBasket and Zomato: search (by URL) and reading results
+    passed (50/40/40/9 rows), no challenges, no refused commands. Myntra was
+    refused by the extension's blocklist, as designed. Nykaa: not granted, not run.
+    Search by URL avoided typing, so the focus race (#23) could not occur.
 
 ---
 
