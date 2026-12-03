@@ -3,7 +3,7 @@
 Status as of 2026-12-02, after Phase 3 (recorder, skill builder, validation jobs). Old-design issues that no longer apply (robots.txt wildcard
 parsing, Lightpanda routing, the Chromium route guard, the 0.3 s click grace,
 storage-state logins) were dropped with the code they were about; they are in
-git history at `7a0e0f8`.
+git history at `538ffcc`.
 
 Severity: **High** = breaks a hard rule or blocks real use · **Medium** = will
 bite in a later phase · **Low** = cleanup.
